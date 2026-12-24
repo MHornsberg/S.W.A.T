@@ -1,0 +1,28 @@
+S.W.A.T. - Tactical Command — Proprietary Software License
+
+Copyright © 2026 Morten Hornsberg (MHornsberg).
+All rights reserved.
+
+Permission is granted to play the game free of charge and to view and study
+its source code for personal and educational purposes.
+
+Except as necessary to play the game, as permitted by the terms of the
+hosting platform (including GitHub's Terms of Service), or by applicable
+law, copying, modifying, reusing, redistributing, selling, republishing,
+or incorporating the original game, source code, and assets into other
+projects is prohibited without prior written permission from the copyright
+holder. No ownership or intellectual property rights are transferred.
+
+Third-party material is not subject to these restrictions where its own
+license grants broader rights. Phaser is distributed under the MIT license;
+the license is included in dist/vendor/PHASER-LICENSE.md. Kenney City Kit
+(Commercial) and Smoke Particles are distributed under CC0; their notices
+are included in dist/assets/kenney/LICENSE-city.txt and
+LICENSE-smoke.txt, respectively. Their respective licenses remain in effect.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. TO THE EXTENT
+PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL THE COPYRIGHT HOLDER BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE
+OR ITS USE.

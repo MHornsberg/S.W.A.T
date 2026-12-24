@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c141a">
+  <title>SWAT — Tactical Command</title>
+  <link rel="preload" as="image" href="./assets/pursuit-cover-v2.webp">
+  <link rel="preload" as="image" href="./assets/swat-team-cover.webp">
+  <link rel="stylesheet" href="./style.css?v=0.20.2">
+  <script defer src="./vendor/phaser.min.js"></script>
+  <script type="module" src="./src/main.js?v=0.20.2"></script>
+</head>
+<body>
+  <main id="game-shell">
+    <!-- Phaser opretter sit canvas i game-container; main.js bygger HTML-menuer og HUD i interface. -->
+    <div id="game-container" aria-label="Tactical mission map"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <div id="interface" aria-live="polite"></div>
+    <noscript>Enable JavaScript to play Tactical Command.</noscript>
+  </main>
+</body>
+</html>

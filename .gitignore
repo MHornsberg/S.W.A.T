@@ -1,0 +1,21 @@
+# Dependencies and caches
+node_modules/
+.npm/
+coverage/
+*.log
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+.openai/
+*.local
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# dist/ is the actual game source, not a disposable build output.
+# Keep dist/ and all its assets in Git.
