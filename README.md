@@ -1,291 +1,421 @@
-# SWAT – Tactical Command
+# S.W.A.T. – Tactical Command
 
-**Version 0.20.2** — et selvstændigt, originalt browserspil med Tactical Strategy-perspektiv i JavaScript. Spillets kamp, evner og figurer er fiktive, abstrakte mekanikker; de er ikke en simulation af virkelige politiprocedurer.
+**Version 0.20.2** · Browserbaseret taktisk strategispil · JavaScript og Phaser 3.90.0
 
-## Nyt i version 0.20.2 – flere personbiler
+**Koncept, design og udvikling:** Morten Hornsberg (MHornsberg)
 
-- Syv forskellige karrosserier: sedan, hatchback, stationcar, SUV, sportscoupé, minibil og MPV.
-- Seks nye originale, transparente sprites i `assets/passenger-vehicles.png`; hver model har egne målte hjulankre og proportioner.
-- Fast fordeling på bykortene; vælg evt. en bestemt model med feltet `model` på en bil i scenariets map.js. Varevogne og SWAT-transport bevares.
-- Parkeringsbåse fortsat tilpasset bilen; eksisterende antal køretøjer, kollisionsfelter og spillogik uændret.
+S.W.A.T. – Tactical Command er et selvstændigt, originalt strategispil, hvor spilleren leder en specialiseret politienhed gennem en fiktiv kampagne og selvstændige missioner. Spillet kombinerer turbaseret planlægning, isometrisk grafik, individuel karakterudvikling og missionsmål, hvor redning af civile, konfliktløsning og ansvarlige beslutninger er centrale.
 
-## Nyt i version 0.20.1 – køretøjer og parkering
+Spillet er udviklet til browseren med HTML, CSS og moderne JavaScript. Phaser fungerer som grafik- og spilmotor, mens spillets egne regler er implementeret i separate JavaScript-moduler. Karakterer, hændelser og spilleværdier er fiktive; spillet er ikke undervisning i virkelige politiprocedurer.
 
-- Fælles grundplan for bil, varebil, SWAT-køretøj og parkeringsmarkeringer.
-- Hjulenes kontaktpunkter er kalibreret til kortets isometriske projektion; skyggen er forankret under karrosseriet. Varevogne følger båsenes retning.
-- Parkeringsmarkeringer følger køretøjets proportioner, uden at ændre missionens logiske grid.
-- Se `vehicle-art.js`, `environment-art.js` og `scenes.js`; nye regressionstests i `tests/vehicle-art.test.js`.
+## Indhold
 
-## Nyt i version 0.20.0 – Bank Hostages: beslutninger og modstand
+- [Hvad kan man i spillet?](#hvad-kan-man-i-spillet)
+- [Installation og opstart](#installation-og-opstart)
+- [Teknologier](#teknologier)
+- [Projektets mappestruktur](#projektets-mappestruktur)
+- [Systemarkitektur](#systemarkitektur)
+- [Konstruktionen af JavaScript-koden](#konstruktionen-af-javascript-koden)
+- [JavaScript-modulernes ansvar](#javascript-modulernes-ansvar)
+- [Gemning af data](#gemning-af-data)
+- [Test og kvalitetssikring](#test-og-kvalitetssikring)
+- [Begrænsninger og videreudvikling](#begrænsninger-og-videreudvikling)
+- [Licens og credits](#licens-og-credits)
 
-- Bankens 15 registrerede gidsler har en fast statusoversigt, også med fog-of-war. Oversigten åbner Contacts. Introen viser hele banken og afventer Continue.
-- Fjendtlige mistænkte afviser direkte anholdelse. Forhandling og faktisk anholdelse er separate handlinger. Modstand varierer med sværhedsgrad og person; hver mistænkt kan kun behandles én gang pr. runde med dialog.
-- Forhandlere har større dialogbonus. De øvrige betjente kan få selvstændige opgaver. Fjendens tur kan ikke springes over ved at gentage samme handling.
-- Kode: `turns.js` (ordrer og runder), `combat.js` (modstand, tilstande), `main.js` (statusoversigt), `scenes.js` (intro og labels). Ændringerne gælder bankmissionen; øvrige scenarier bevarer deres regler.
+## Hvad kan man i spillet?
 
-## Nyt i version 0.19.0 – Bank Hostages
+### Campaign Mode
 
-- Bankens eget scenarie indeholder 15 individuelle gidsler: 12 ligger på gulvet og tre sidder på hug, med forskellige beklædninger og små animationer.
-- Tilbageholdte gidsler er knyttet til mistænkte. Efter en frigivelse afventer de en betjent; de løber aldrig selv til EVAC. Alle 15 skal være evakueret for at vinde.
-- I runde tre kan en fiktiv dialoghændelse frigive ét gidsel; det skal stadig eskorteres.
-- Introen viser gidselkrisen i bankens interiør. Den er en filmisk oversigt, ikke en ændring af fog-of-war i det efterfølgende spil.
-- Se `hostage-art.js`, `combat.js` og `scenarios/bank-hostages/` for grafik, tilstande og missionens data.
+Kampagnen **Operation Glass Harbor** består af 12 sammenhængende kapitler i den fiktive by Ashport og dens omgivelser. Spilleren starter med fem betjente, der hver har individuelle egenskaber og specialiseringer.
 
-## Nyt i version 0.18.0 – sammenhængende bykvarterer
+- Fortsæt eller start en ny kampagne.
+- Udvikl betjentene gennem XP, rang, træning og individuelle færdigheder.
+- Optjen credits og køb udstyr i Item Store.
+- Tilpas hver betjents navn, uniform, beskyttelse, udstyr og loadout.
+- Følg kampagnens fortælling og tidligere missionsresultater i et dossier.
+- Gennemfør nye kapitler uden automatisk at få tilføjet nye betjente til holdet.
 
-- Fælles deterministisk byplan i `district-plan.js`: fortsatte gader, byggegrunde, gårdrum, stier, beplantning og gadelys uden for det spilbare kort.
-- Originale historiske facader, sadeltage, varierede højder, mere nedtonede døre og et tydeligere snit af interiøret. Bygninger og inventar er stabile ved genindlæsning.
-- Old Quarter har nye byggegrunde; terræn, kamera og bevægelsessprites er forbedret. Baggrundsobjekter ændrer ikke regler, sigtelinjer eller missionernes grænser.
-- Alle scenariemapper og kampagnemissioner er bevaret. Kør `npm test` for regressionstest.
+### Scenario Mode
 
-## Nyt i version 0.16.0 – gennemarbejdet bymiljø og direkte SWAT-ankomst
+Spillet indeholder otte selvstændige operationer med egne kort, briefinger og missionsmål:
 
-- Ny arkitektur med rækkehuse, sadeltage, butiksskilte, kontortårne, forskellig vinduesrytme og mere ensartet skala mellem figurer, døre, biler og bygninger.
-- Parkeringsarealer har konkrete indkørsler til vejnettet. Old Quarter har nye, indrettede gårdrum og særskilte læseborde, arkivreoler og udendørs bænke. De tre øvrige bykort har også forbedrede forbindelser og materialer.
-- Byen fortsætter visuelt uden for den spilbare kortgrænse; de ekstra bygninger udenfor er baggrund, ikke nye spilfelter.
-- Alle missioner starter direkte med SWAT-briefing, ankomst og klar til ordrer. Ingen separat patruljebilscene. På bykort følger bilen den angivne rute og figurerne vises enkeltvis på gangbare felter. På øvrige terræner står transporten allerede ved startstedet. Animationen ændrer ikke simulationens faktiske startpositioner.
-- Mobil navigation har sin egen række til lokationsnavnet, så knapperne ikke bliver afskåret.
+| Scenarie | Miljø eller fokus |
+| --- | --- |
+| Bank Hostages | Gidselkrise i bank med 15 registrerede gidsler |
+| Harbor Rescue | Havneby og redning af civile |
+| Depot Warrant | Fragtdepot og en anholdelsesmission |
+| Quarter Lockdown | Bykvarter med ændrede forhold under missionen |
+| Square Control | Kontrol af et markeret område |
+| Silent Factory | Fabrik og indendørs operation |
+| North Dock Rescue | Havnedok og evakuering |
+| Pine Ridge Search | Skovmiljø og eftersøgning |
 
-## Nyt i version 0.15.0 – bydesign, rum og fungerende døre
+Hvert scenarie har et separat midlertidigt hold og egne resultater. Spillets seks sværhedsgrader er Rookie, Novice, Normal, Hard, Svær og Elite. Scenarierekorder påvirker ikke kampagnens erfaring, credits eller rang.
 
-- De fire bymiljøer har håndplacerede bygninger, sammenhængende veje, fortove, parkeringsfelter og beplantning. Bankens område er udvidet til 36 × 36, med både lave servicebygninger, boligblokke, kontortårne, grønne arealer, stier og inventar. Bygningernes højder varierer visuelt, men der er ikke adgang til flere etager.
-- Døre kan åbnes/lukkes med **D** eller **Doors** og et klik på en dør. Menu → Map viser kendte døre og rumstatus. I planfasen køsættes ordren; den udføres på spillerens tur. En lukket dør blokerer sigtelinjen, og figurer åbner automatisk døre på deres valgte rute. En optaget dør kan ikke lukkes.
-- Dørdata ligger i kortets egen map.js, spilregler i doors.js og combat.js, og animationer i door-art.js. Alle indendørs missioner bruger det fælles system. Rum og døres tilstand er missionslokal.
-- Kortet er fortsat original 2.5D-grafik; etager på omgivende bygninger er kulisser, og introens ankomst er en kort animation.
+### Spilmekanik og brugerfunktioner
 
-## Nyt i version 0.14.0: egne scenariemapper og indendørs missioner
+| Funktion | Beskrivelse |
+| --- | --- |
+| Turbaseret system | Spilleren planlægger ordrer, vælger Execute Turn, og spillet skifter mellem spillerens og modstanderens tur. |
+| Missionsmål | Mål, status og særlige hændelser varierer efter operationen. |
+| Karakterer | Individuel status, HP, stamina, specialevner, erfaring og udstyr. |
+| Fiktive modstandere | Regelbaseret AI med forskellige adfærdsprofiler og tilstande. |
+| Civile | Gidselstatus, frigivelse, eskorte og evakuering registreres separat. |
+| Fog of War | Udforskede, synlige og ukendte områder vises forskelligt. |
+| Isometrisk kort | Bygninger, veje, indrettede rum, døre, terræn og parkerede køretøjer. |
+| Kamera og animation | Zoom, panorering, minikort, figurbevægelser og ankomstsekvenser. |
+| Headquarters | Administration af betjente, rang, træning, credits og udstyr. |
+| Indstillinger | Lyd, animationer, synsmarkering, kamera, turhastighed og sværhedsgrad. |
+| Lokal gemning | Gem og fortsæt kampagnen; gem scenarierekorder og indstillinger. |
 
-- Hvert af de otte scenarier ligger i `dist/src/scenarios/<id>/`. Hvert kampagnekapitel ligger i `dist/src/campaign/<id>/` (12 kapitler). Redigér `mission.js` for historie, mål, antal personer, profil og hændelse; redigér `map.js` for rum, døre, inventar, veje og positioner. Registrér en ny mission i den relevante `index.js`.
-- Kampagnekapitler kan genbruge en lokation via en lokal map.js, men hver mission opretter et separat kort i hukommelsen. Lokale kortændringer kan tilføjes i denne fil.
-- Ny original byarkitektur: Ashport Public Market, Meridian Freight Depot og Old Quarter Municipal Archive. Hvert indsatsområde har synligt inventar og indre vægge, og kontakterne begynder inde i bygningen. Der er fortsat fabrik, havn, skov og bank.
-- 2.5D-snit med delvist transparente vægge, nyt inventaratlas og naturlig dækning. Team/Scene og zoom knapper gør det muligt at fokusere på indsatsstedet uden at lede gennem hele byen.
-- Døre er gangbare åbninger, ikke animerede 3D-dørmodeller. Kortene bruger stadig abstrakte felter til kollisions- og synsregler.
+Version 0.20.2 indeholder syv forskellige personbilmodeller (sedan, hatchback, stationcar, SUV, sportscoupé, minibil og MPV), forbedret parkering og isometriske hjulkontaktpunkter. Spillets grafiske objekter og animationer kombinerer originale billeder, sprite-atlas og procedurelt tegnede miljøer.
 
-## Nyt i version 0.13.0: fælles scenariemotor
+## Installation og opstart
 
-- Alle 12 kampagnekapitler og otte enkeltstående scenarier bruger samme faser: hændelsesrapport, lokal politireaktion, SWAT-køretøjets ankomst og briefing, før en tur kan begynde.
-- Fjender starter mindst otte abstrakte kortenheder fra holdet. Dækning udledes af faktiske vægge, bygninger, træer, containere, køretøjer og inventar.
-- Bank Hostages er et nyt originalt scenarie med et synligt bankinteriør, inventar, fire civile, seks-syv mistænkte og fem betjente. Spillet blokerer risikable engagementsordrer ved beskyttede gidsler. Skader på betjente, redninger og anholdelser påvirker kvalitet/score.
-- Historien og rundeutløste hændelser ændrer fortsat reglerne; lokalt politis ankomst er en grafisk intro, ikke en separat politisimulation.
-- `operations.js` samler generelle missionsregler; `interiors.js` indeholder originale rum og modeller, `environment-art.js` tegner dem.
-- Kør `npm test` fra projektets rod for tests af simulation, AI, kort, dækning og alle spilbare scenarier.
+Spillet kræver en moderne browser med understøttelse af JavaScript ES-moduler, Canvas/WebGL og LocalStorage. Der kræves hverken database, backend, brugerkonto eller installation af npm-pakker for at spille.
 
-## Nyt i version 0.12.0: detaljerede miljøer
+### Via VS Code
 
-- `environment-art.js`: materialer og miljøobjekter med originalt tekstur- og prop-atlas, projekteret i samme 2.5D-koordinatsystem som figurerne.
-- By: asfalt, vejstriber, fortove, fodgængerfelter, brosten, mursten, vinduer, tage, biler og vegetation.
-- Fabrik: slidt beton, afmærkede produktionsområder, murværk og maskiner. Havn: kaj, træbroer, vand og containere. Skov: jordstier, græs, træer og hytter.
-- Det statiske miljø bages til én Canvas-tekstur per kort; gameplay, cover, pathfinding og synslinjer bruger stadig de eksisterende logiske kortfelter.
-- Originale PNG-atlas findes i `dist/assets/environment-materials.png` og `dist/assets/environment-props.png`.
+1. Åbn hele projektets rodmappe i VS Code.
+2. Start Live Server fra `dist/index.html`.
+3. Spillet åbner i browseren.
 
-## Nyt i version 0.11.0: historiedrevet kampagne
+### Via terminal (Windows, macOS eller Linux)
 
-- **Operation Glass Harbor**: 12 sammenhængende kapitler om en forsvunden efterforsker og korruption i den fiktive by Ashport. Hvert kapitel har sin egen historie, briefing, mål, modstanderprofil, radiohændelse og afslutning. Ved kapitel 12 afsluttes sagen; kampagnen kører ikke blot i ring.
-- Mål skifter mellem at sikre området, redde civile, anholde en prioriteret mistænkt levende, holde en zone og beskytte hele holdet. Præcis de mål, der vises i briefingen, kontrolleres i simulationen.
-- Resultater gemmes i kampagnens dossier: anholdelser, evakuerede, neutraliserede og aktive betjente. Tidligere anholdelser eller vidneudsagn ændrer faktisk modstandernes start-resolve i efterfølgende kapitel; uden nye oplysninger stiger værdien. Der er ikke flere helt separate slutninger i denne version.
-- Syv standalone-scenarier har hver deres egen historie, startbriefing, separate rekorder og konklusion. Inde i mission: Menu (M) → Mission → Operation briefing. Individuelle fiktive AI-profiler reagerer på den aktuelle historie, egen tilstand og synlige kontakter. Radiohændelser ændrer også modstandernes resolve og beslutningsprofil.
-- Game save version 5 bevarer tidligere gear, credits, navne, træning og niveau. Ældre gennemførte niveauer vises som færdige uden historiske resultattal; nye gennemførelser gemmes med korrekte data. Spil på ny for at opleve historien fra kapitel 1.
-- Syv originale Canvas-våbenillustrationer med genkendelige fiktive silhuetter, materialer og forskellige designs; ikke fotografier af virkelige modeller. Katalogets IDs, priser og gameplay-stats er uændrede.
-- Credits præsenterer spillets vision og Morten Hornsbergs koncept, design og udvikling.
-
-## Nyt i version 0.10.0: udstyr, træning og indstillinger
-
-- Item Store har 26 varer fordelt på våben, uniformer, beskyttelsesveste og specialudstyr. Alle kategorier har seks tiers: Common, Uncommon, Rare, Epic, Elite og Legendary. Filtrér på kategori, tier eller personligt ejede varer. Priser og spilstatistikker fremgår før køb; allerede ejede varer kan genudstyres gratis.
-- Originale realistiske produktbilleder for uniformer, veste og specialudstyr; fiktive våben vises med stiliseret grafik. Gear-kataloget og tiers ligger i src/gear.js.
-- Headquarters → Training center: Police 1-on-1, Sniper School, Force Entry School, SWAT School og Ethics & civilian care. Hver af de fem skoler har tre niveauer, som købes for credits. Hvert niveau giver individuelle, permanente spilbonusser; træningen foregår som opgraderinger, ikke som selvstændige missioner. Kurser og bonusser defineres i src/training.js.
-- Settings findes både i hovedmenuen og pausemenuen. Styr lydstyrke, mute, fog of war, sværhedsgrad, figurernes labels, synsfelter, HP/stamina, effekter, animation, automatisk kamerafokus, zoom og turenes afspilningshastighed. Valgene gemmes i LocalStorage.
-- Fog slået fra afslører kort og kontakter visuelt, men ændrer ikke fjendens syn eller betjentenes faktiske sigtelinjer. Scenarier spillet med fog slået fra registreres ikke som almindelige rekordforsøg.
-- Gangcyklus har sin egen afstandstæller, så animationen ikke tæller bevægelses-XP dobbelt. Gamle kampagner migreres uden at miste eksisterende XP, navne, credits eller udstyr.
-
-## Nyt i version 0.9.1: realistiske personer og navne
-
-- Headquarters → Active roster → Rename eller Item Store → Rename officer: ændr navnet på én kampagnebetjent. Navnet gemmes automatisk med XP, rang og udstyr i browserens LocalStorage. Tidligere savefiler fungerer uændret; scenarier har fortsat deres egne faste hold.
-- Originale sprite-atlas med realistisk 2.5D-artwork: mandlige og kvindelige betjente, mistænkte og civile, set forfra/bagfra. De er lokale PNG-filer i dist/assets.
-- Gangcyklus følger den faktiske tilbagelagte afstand. Gang, sprint, vending, idle, cover, overgivelse og anholdelse har særskilte visuelle udtryk. Planlægning er stadig frosset; ingen bevægelse uden for den aktive tur.
-- To sprite-atlas er originale pre-renderede billeder, ikke riggede 3D-modeller. Den ældre proceduretegnede figur fungerer som fallback.
-
-## Nyt i version 0.9.0: terræn, hold og AI
-
-- Seks sværhedsgrader: Rookie, Novice, Normal, Hard, Svær og Elite. De varierer bl.a. antallet af modstandere, HP, hastighed, AI-beslutninger og hukommelse.
-- Kampagne og scenarier starter med fem betjente. Ingen automatisk rekruttering ved forfremmelser; eksisterende hold på over fem bevares for ikke at slette progression, XP eller udstyr.
-- Seks kort i kampagnerotation: storby, forladt fabrik, havnedok, skov, gammel bydel og depot. Vand er ikke gangbart; produktionsmaskiner og træer blokerer sigt og ruter. Ujævnt terræn sænker bevægelse.
-- Syv selvstændige scenarier, herunder Silent Factory, North Dock Rescue og Pine Ridge Search. Nye hændelser ændrer mål, evakueringszone eller sigt.
-- Fjender har individuel regelbaseret AI med tilstande, personlighed, reaktion på synlige kontakter og tidsbegrænset hukommelse. De bruger ikke skjulte positionsdata.
-- Figurerne har original, proceduralt tegnet isometrisk grafik med animation af gang, retning, idle, recoil, crouch og overgivelse. Ingen eksterne 3D-modeller er nødvendige.
-- Gamle sværhedsgrader migreres automatisk (Recruit → Rookie, Tactical → Normal, Expert → Hard). Nye scenarierekorder gemmes særskilt fra tidligere versioner.
-
-## Nyt i version 0.8.1: kompakt missionsmenu
-
-- Kortet fylder skærmen. Kun rundestatus, Execute, Menu og en lille valgt-betjent-bjælke er synlige som standard.
-- M eller Menu-knappen åbner/lukker menuen. Vælg Orders, Squad, Mission, Map eller Contacts.
-- X vælger Move/auto (tidligere M). Escape lukker en åben menu; ellers vises pausemenuen.
-- Ved scenariehændelser vises en lille besked; tryk for at se konsekvensen.
-- På touch kan man åbne Orders eller Squad direkte fra den kompakte betjent-bjælke.
-
-## Nyt i version 0.8.0: turbaseret strategi
-Spilleren planlægger uden tidspres, vælger Execute Turn (eller T), hvorefter
-betjente handler i 4 spillesekunder, fjenderne i 2,5 og næste runde starter.
-Scenariehændelser fra runde 3 ændrer de faktiske missionsvilkår, bl.a. ny
-evakueringszone, ekstra civil, blackout eller flyttet kontrolzone. Sidstnævnte
-kræver tre hele fjendeture med ubestridt kontrol. Kampagne-save bevares;
-scenarierekorder for den nye mekanik gemmes separat fra realtidsrekorder.
-
-**[CODE_GUIDE.md](CODE_GUIDE.md)** indeholder en dansk kodegennemgang med
-klasser, metoder, datafelter, interfaces/datakontrakter og præcis placering
-af friendly, enemy, udstyr, XP, ranks, fog, cover, civile og UI.
-
-Afsnit med tidligere versionsnumre beskriver udviklingshistorikken. Hvor de
-omtaler realtid, tre sværhedsgrader, tidligere holdstørrelser, automatisk rekruttering, endeløs kortrotation eller kontrol i sekunder, gælder de nye regler ovenfor.
-
-## Kør lokalt i VS Code
-
-Åbn mappen i VS Code. Brug Live Server med `dist/index.html`, eller start en lokal HTTP-server:
+Stå i mappen med `package.json`. Hvis Python er installeret, kan en lokal HTTP-server startes med:
 
 ```bash
 python -m http.server 8080 --directory dist
 ```
 
-Åbn http://localhost:8080. Åbn ikke HTML-filen direkte via file://, fordi ES-moduler kræver en HTTP-server.
+Åbn [http://localhost:8080](http://localhost:8080).
 
-Upload indholdet af dist/ til en statisk webserver for at spille online. Ingen backend, CDN eller npm-installation er nødvendig. Phaser 3.90.0 er inkluderet som en lokal fil.
+> `index.html` bør ikke åbnes direkte via `file://`. JavaScript-moduler og lokale ressourcer indlæses via en HTTP-server.
 
-## Spiltilstande (version 0.4.0)
+Ved offentlig hosting skal hele `dist/` udgives som statiske webfiler, inklusive `src/`, `assets/` og `vendor/`. Her er `dist/` selve spillets kilde- og distributionsmappe, ikke en genereret mappe, der skal ignoreres i Git.
 
-**Campaign Mode**: Fortsæt eller start din egen kampagne, hvor levels, XP, betjente, forfremmelser, credits og individuelt udstyr gemmes.
+## Teknologier
 
-**Scenario Mode**: Spil selvstændige, originale operationer med faste hold og startudstyr, særskilte mål og sværhedsgrad. Scenarier bruger deres egne midlertidige betjente; de kan ikke ændre kampagnens hold, XP, credits eller udstyr. Scenarierekorder gemmes lokalt i et separat LocalStorage-nøglefelt. Hvert scenarie har sin egen rekord pr. sværhedsgrad.
+| Teknologi | Opgave i projektet |
+| --- | --- |
+| HTML5 | Dokumentstruktur, canvas-container og container til brugerfladen. |
+| CSS3 | Farver, layout, responsive menuer, HUD og dialogvinduer. |
+| JavaScript (ES Modules) | Spilregler, datamodeller, UI, hændelser, AI og animationer. |
+| Phaser 3.90.0 | Grafik, scener, kamera, sprite-teksturer, input og render-loop. |
+| Canvas API | Tegning af bl.a. kort, miljøer og originale udstyrsillustrationer. |
+| Web Audio API | Spillets eksisterende lydeffekter og lydfeedback. |
+| LocalStorage og JSON | Gemning og gendannelse af kampagne, rekorder og indstillinger. |
+| Node.js og Node Test Runner | Automatiske tests af JavaScript-koden uden browsergrafik. |
+| Python | Valgfri lokal webserver og hjælpeværktøj til import af grafiske aktiver. |
+| Git | Versionsstyring af kode, dokumentation, tests og ressourcer. |
 
-| Scenarie | Startende hold | Mål |
-|---|---:|---|
-| Harbor Rescue | 5 | Evakuer tre civile; det er ikke nødvendigt at sikre alle mistænkte. |
-| Depot Warrant | 5 | Anhold prioriteret mistænkt S1 levende, løs de øvrige mistænkte og evakuer en civil. |
-| Quarter Lockdown | 5 | Sikr alle mistænkte og evakuer to civile uden at miste nogen betjent. |
-| Square Control | 5 | Hold den markerede zone ukontesteret i tre hele fjendeture. |
-| Silent Factory | 5 | Sikr alle mistænkte og evakuer civile. |
-| North Dock Rescue | 5 | Evakuer civile fra havnedokken. |
-| Pine Ridge Search | 5 | Løs mistænkte og evakuer den civile. |
+## Projektets mappestruktur
 
-De syv scenarier har forskellige kort, mål, hændelser og udstyr. Man kan vælge en af de seks sværhedsgrader uafhængigt af kampagnens valg. Scenarierne registrerer gennemførte forsøg, sejre, bedste tid og bedste score. Scenarier giver ikke kampagne-XP, credits eller forfremmelser.
+Projektet er opdelt efter ansvar. Herunder vises de vigtigste mapper og filer; alle missioner og enkelte hjælpefiler er ikke udfoldet i træet.
 
-## Spil
+```text
+S.W.A.T/
+├── README.md
+├── CODE_GUIDE.md
+├── LICENSE
+├── .gitignore
+├── package.json
+├── dist/
+│   ├── index.html
+│   ├── style.css
+│   ├── src/
+│   │   ├── main.js                 # GameController og HTML-brugerflade
+│   │   ├── model.js                # Betjente, kampagne og gemning
+│   │   ├── scenes.js               # Phaser-scener og input
+│   │   ├── combat.js               # Grundlæggende spilregler
+│   │   ├── turns.js                # Turbaseret planlægning og simulation
+│   │   ├── world.js                # Kort, koordinater og stifinding
+│   │   ├── fog.js                  # Synlighed og kontaktstatus
+│   │   ├── enemy-ai.js             # Fiktiv modstanderadfærd
+│   │   ├── mission-events.js       # Missionshændelser
+│   │   ├── gear.js                 # Udstyr og inventar
+│   │   ├── training.js             # Træning og opgraderinger
+│   │   ├── story.js                # Kampagnehistorik
+│   │   ├── scenarios.js            # Scenariekatalog og rekorder
+│   │   ├── campaign/
+│   │   │   ├── index.js            # Register over 12 kapitler
+│   │   │   ├── first-response/
+│   │   │   │   ├── mission.js
+│   │   │   │   └── map.js
+│   │   │   └── ...                 # Øvrige kapitler
+│   │   ├── scenarios/
+│   │   │   ├── index.js            # Register over otte scenarier
+│   │   │   ├── bank-hostages/
+│   │   │   │   ├── mission.js
+│   │   │   │   └── map.js
+│   │   │   └── ...                 # Øvrige scenarier
+│   │   └── ...                     # Grafik, døre, terræn og øvrige moduler
+│   ├── assets/                     # Lokale billeder, sprite-atlas og miljødata
+│   ├── vendor/                     # Phaser og tilhørende licens
+│   └── tactical-command-source.zip # Downloadarkiv fra spillets Credits-menu
+├── tests/                          # Automatiske regressionstests
+└── tools/
+    └── import-kenney.py            # Hjælpeværktøj til asset-import
+```
 
-1. Campaign Mode → New campaign eller Continue campaign → Headquarters. Vælg en af de seks sværhedsgrader.
-2. Deploy Unit. Klik/tap på en betjent eller vælg vedkommende i holdoversigten.
-3. Klik på en gade for at gå derhen. Klik på en rød mistænkt for at engagere vedkommende. Betjenten bevæger sig efter behov og skyder automatisk, så længe ordren er aktiv. Fjenderne patruljerer, bevæger sig og kan svare igen. Deres tilstand ændres løbende.
-4. Vælg Arrest, hvis du vil forsøge at få en mistænkt til at overgive sig uden at skyde. Overgivne mistænkte skal anholdes. Når en mistænkt i en Engage-ordre overgiver sig, skifter ordren automatisk til anholdelse.
-5. Klik på en gul civil for at frigive personen, som derpå bevæger sig til den turkise EVAC-zone.
-6. Brug den valgte betjents specialevne. Hver evne har en cooldown på 15 sekunder.
-7. All units styrer alle aktive betjente. Gruppebevægelse fordeler dem til forskellige felter. Vælg en enkelt betjent igen for individuel styring. Ved en redningsordre til hele gruppen går nærmeste aktive betjent.
-8. Gennemført mission kræver alle civile i sikkerhed, alle mistænkte anholdt eller neutraliseret, samt mindst én aktiv betjent. Spilleren får en forfremmelse, XP og credits til det eksisterende hold. Hvis alle betjente er sat ud af spillet, kan missionen prøves igen uden tab af tidligere progression.
-9. Continue indlæser kampagnen fra browserens LocalStorage. Ny kampagne kræver bekræftelse, hvis et save findes.
+## Systemarkitektur
 
-**Tastatur:** 1–9 vælges betjent, G hele holdet, A Engage, Q Arrest, M Menu, X Move/auto, H Hold, mellemrum specialevne, Escape Pause. Alt kan også udføres med mus eller touch. Kontaktoverblikket kan bruges til at vælge kontakter inden for holdets aktuelle synsfelt, også når figurerne er svære at klikke på.
+Projektet er opdelt i en præsentationsdel, en controller, en datamodel, en simulationsdel og en lokal lagringsdel. Opdelingen følger princippet om *separation of concerns*: hver del har sit eget ansvar. Det er en modulær arkitektur med model/controller-lignende ansvarsdeling, ikke et formelt MVC-framework.
 
-## Rangsystem, escort og ny forside (version 0.7.0)
+```mermaid
+flowchart TD
+    H["index.html + style.css"] --> C["main.js: GameController"]
+    C <--> M["model.js: Campaign, Officer"]
+    C <--> S["scenes.js: Phaser-scener"]
+    S --> T["turns.js: TurnMissionSimulation"]
+    T --> B["combat.js: MissionSimulation"]
+    B --> W["world.js: kort og stifinding"]
+    B --> A["enemy-ai.js og fog.js"]
+    T --> E["mission-events.js"]
+    C --> R["scenarios.js og story.js"]
+    R --> D["campaign/ og scenarios/: missions- og kortdata"]
+    W --> G["Grafikmoduler og assets"]
+    S --> G
+    M --> L["LocalStorage via SaveManager"]
+    R --> L
+```
 
-- Kampagne og hver enkelt betjent følger den originale rangstige: Rookie → Patrol → Officer → Trainee → Sergeant → Master Chief → Lieutenant → Captain → Major → Commander → Deputy Chief → Chief → Commissioner. Stavning og rækkefølge er valgt til spillet og er ikke en virkelig politirangordning.
-- Hver succesfuld kampagnemission giver én rang til betjentene, separat fra XP og specialer. Efter maksimal rang fortsætter levels, erfaring og credits uden automatisk rekruttering. Ældre kampagner får beregnet tidligere tjenestetid uden tab af udstyr, XP eller valuta.
-- Rang vises i HQ, Item Store, dossier, holdkort og missionsevaluering. Rangstigen kan åbnes i HQ. Scenarier påvirker ikke kampagnens rang.
-- Efter frigivelse fører den tildelte betjent den civile til EVAC. Den civile følger betjenten i tæt afstand og får aldrig sit eget selvstændige rutevalg til EVAC. Escort sænker og stopper betjenten efter behov, og sprint er slået fra under escort. Hold stopper betjenten, og den civile venter tæt på. Klik på den civile igen for at genoptage escort eller udpege en anden betjent.
-- Ved tab af escort venter den civile på stedet. En ny tildelt betjent skal fysisk møde den civile, før overdragelsen sker. Begge skal være ved EVAC, før redningen registreres, og den aktive eskortebetjent får XP og karrierestatistik.
-- Introen bruger det oprindeligt godkendte billede af biljagten. Hovedmenuen har sit eget originale billede af fem SWAT-betjente, tre mænd og to kvinder, stående som et team i fuldt udstyr. Begge WebP-filer ligger lokalt i dist/assets og kræver ikke ekstern billedtjeneste.
+`GameController` koordinerer brugerfladen og de aktive scener. `MissionScene` oversætter spillerens input til handlinger i den turbaserede simulation. Simulationen opdaterer sine egne data, hvorefter scenerne tegner ændringerne og controlleren opdaterer brugerfladen. Spillets regler kan derfor testes uden at starte Phaser eller tegne grafik.
 
-## Kontakter og fjendestatus (version 0.6.1)
+## Konstruktionen af JavaScript-koden
 
-- Mission Status tæller Hostile, Surrendered, Arrested og Neutralized særskilt.
-- Contacts viser status for alle briefingens kontakter. Ikke fundne kontakter er markeret Not located uden position; tidligere synlige aktive kontakter har Last seen-status og kan ikke angribes uden for synsfeltet.
-- Anholdelse og neutralisering registreres ved handlingen, uafhængigt af næste fog-opdatering. Bekræftede afsluttede kontakter bevarer status og markør på kort og minimap, også når holdet forlader området. Grøn markør angiver anholdt og grå markør angiver neutraliseret.
-- Neutralized betegner en spilfigur, der er sat ud af spillet; motoren skelner endnu ikke mellem døde og andre former for neutralisering.
+### 1. Indlæsning af spillet
 
-## Udvidet by og fog of war (version 0.6.0)
+`dist/index.html` er spillets entry point. HTML-filen indlæser CSS, den lokale Phaser-motor og hovedmodulet:
 
-- De tre originale byer har nu 41 × 41 felter i stedet for 13 × 13. Det er 1.681 mod 169 felter, svarende til ca. 9,95 gange større areal. Hver by indeholder ni sammenhængende distrikter og mindst 37 bygninger. Missionerne fordeler kontakter ud over byen; Square Control har fået en zone i det centrale nye distrikt.
-- Fog of war er aktiv i alle missioner og nulstilles ved start. Uudforskede områder er mørke. Tidligere udforskede områder bliver dæmpede, når holdet forlader dem. Synsfeltet følger de aktive betjente og blokeres af bygninger.
-- Fjender og ikke-evakuerede civile vises kun ved aktuelt syn; tidligere fundne kontakter er markeret som sidst set og kan ikke vælges, før der igen er synskontakt. En aktiv kontaktordre bruger sidste kendte position, hvis kontakten forsvinder. Egne betjente og civile under evakuering kan fortsat ses.
-- City Map viser udforskningsprocent, egne betjente, synlige kontakter og kameraets område. Briefingen angiver brede søgesektorer, ikke skjulte fjenders præcise placering. Tap eller klik på oversigtskortet for at flytte kameraet.
-- Træk i selve byen med mus eller finger for at bevæge kameraet. Piletaster kan også flytte kameraet; musehjul, knapperne +/− eller tastaturets +/− zoomer, og Focus eller R centrerer den valgte betjent. På mindre skærme åbnes oversigtskortet med Map-knappen.
-- Kampagnegemning og alle tidligere udstyrs- og erfaringssystemer er uændrede. Fog gemmes kun for den aktive mission; der er ikke mission-save midt i et level.
+```html
+<link rel="stylesheet" href="./style.css?v=0.20.2">
+<script defer src="./vendor/phaser.min.js"></script>
+<script type="module" src="./src/main.js?v=0.20.2"></script>
+```
 
-## Eye sight, cover og udstyr (version 0.3.0)
+- `style.css` bestemmer, hvordan HTML-brugerfladen ser ud.
+- `phaser.min.js` leverer den eksterne grafikmotor og den globale `Phaser`-variabel.
+- `type="module"` fortæller browseren, at `main.js` er et ES-modul, der kan indlæse andre JavaScript-filer via `import`.
+- `?v=0.20.2` er et versionsparameter på henvisningen, som hjælper browseren med at skelne mellem forskellige versioner af filen.
 
-- **Eye sight:** Fjender bruger et drejeligt, afgrænset synsfelt, rækkevidde og fri sigtelinje. Bygningers geometri blokerer sigtelinjen. Fjenden mister aktiv sporing, når betjenten kommer uden for synsfeltet. Helt tæt på findes en lille spilbaseret opdagelseszone uafhængigt af retningen.
-- **Sight:** Slå synsfelter til eller fra. Rød grafik viser fjenders registreringsområde for den valgte betjent; blå grafik viser betjentens eget synsområde. Kun synlige fjender og deres synsfelter vises i missionen; tidligere kendte kontakter vises med sidste kendte status.
-- **Cover:** Klik på de blå skjoldmarkerede felter eller knappen Cover. Betjenten bevæger sig til cover og går i skjul. Ved holdvalg fordeles aktive betjente til forskellige coverfelter. Lavt cover har geometrisk afskærmning fra én side, reduceret registreringsafstand og mindre skade, mens betjenten er i cover. Bevægelse forlader cover.
-- **Item store:** Headquarters → Item store eller Change loadout. Vælg den enkelte betjent og køb eller udstyr genstande. Hver betjent ejer sit eget udstyr i slots for uniform, beskyttelsesvest og tilbehør. Udstyr, valuta og XP gemmes lokalt.
-- Man starter med 500 CR. Gennemførte missioner giver CR, ekstra belønning for anholdelser og evakuering samt den sædvanlige forfremmelse. Tidligere gemte kampagner får en valuta-beholdning baseret på deres level og bevarer XP og holdstørrelse.
-- Camouflage reducerer opdagelse og ændrer uniformens farver. Veste modificerer spilskade/bevægelse, optik udvider spillerens synsområde, medicintaske kan anvendes én gang pr. mission, og stun module påvirker modstanderens resolve.
-- Tastatur: C = cover, V = synsfelter, K = medicintaske. Samme funktioner findes i touch-brugerfladen.
+Nederst i `main.js` oprettes controlleren:
 
-## Våben, stamina og individuel erfaring (version 0.5.0)
+```javascript
+new GameController();
+```
 
-**Fiktive spilvåben:** Der er tilføjet et weapon-slot til hvert individuelt loadout. Seks våbenklasser har forskellige fiktive game stats for HP-skade pr. hit, angreb pr. sekund, træfsandsynlighed, rækkevidde i spilfelter, bevægelseshastighed og resolve. Der anvendes ingen virkelige våbenspecifikationer. Standardvåben følger enhver betjent; øvrige våben købes i Item Store. De er personligt ejet og kan skiftes gratis bagefter.
+Controllerens constructor læser gemte data og indstillinger, opretter `Phaser.Game` og starter introduktionen. Herfra bliver menuer, kampagne og missioner styret.
 
-| Våben | Credits | HP/hit | Angreb/sek | Accuracy |
-|---|---:|---:|---:|---:|
-| Patrol Sidearm | 0 | 22 | 1.32 | 88% |
-| Swift Compact | 280 | 16 | 2.05 | 80% |
-| Vector Carbine | 440 | 29 | 1.48 | 89% |
-| Sentinel Precision | 690 | 38 | 0.91 | 96% |
-| Pacifier Pulse | 360 | 7 | 1.51 | 91% |
-| Aegis Elite | 980 | 31 | 1.68 | 94% |
+### 2. JavaScript ES-moduler: import og export
 
-Værdierne er alene designet til denne fiktive spilsimulation. Armor påvirker betjentens maksimale HP og beskyttelse. Våben har ulemper og fordele, så flere credits giver nye muligheder snarere end ubetingede gevinster.
+I stedet for at placere hele spillet i én stor `script.js` er programmet opdelt i mange `.js`-filer. Hver fil indeholder afgrænsede funktioner, klasser eller data.
 
-**Stamina:** Bevægelse og angreb bruger stamina. Sprint (F eller Sprint-knappen) øger bevægelsesfarten mod større forbrug. Ved lav stamina bevæger betjenten sig langsommere, og den effektive accuracy falder. Hold eller ophold i cover genopretter stamina. Stamina og HP vises i holdoversigten.
+Et konkret eksempel fra `model.js` er definitionen af spillets udstyrspladser:
 
-**Erfaring:** Hver betjent har seks separate erfaringsområder med levels fra 1 til 10. Niveauet stiger for hver 100 action-XP i et område. Effekterne er afgrænset af maksimumlevel.
+```javascript
+export const SLOTS = ['weapon', 'uniform', 'armor', 'equipment'];
+```
 
-- Combat: XP fra træffere, neutralisering og overgivelse efter kamp. Øger skade og præcision.
-- Negotiation: XP fra vellykket konfliktløsning, overgivelse, gidselfrigivelse og anholdelser. Øger forhandlingsevnen.
-- Civilian protection: XP når en betjents ansvarlige civile kommer sikkert til EVAC. Øger escort-hastighed.
-- Fitness: XP fra bevægelse i missionen; øger stamina og restitution.
-- Team support: XP fra reel heling, afværget skade og støtteevner; forbedrer heling.
-- Recon: XP for opdagelse af forskellige modstandere; udvider synsfeltet.
+`export` gør konstanten tilgængelig for andre filer. I `main.js` kan den anvendes gennem et import-kald (vist som et forenklet uddrag af den faktiske import):
 
-**Negotiate (N)**: Vælg denne ordre og en mistænkt for at reducere resolve uden HP-skade. En mistænkt som overgiver sig skal stadig anholdes. Visse civile har nu en vagt, som skal overgive sig eller neutraliseres før frigivelse; en rescue-ordre forhandler automatisk først. Frigivne civile følger den ansvarlige betjent og standser, når betjenten holder position eller bliver sat ud af spillet. Civile modtager ikke skade i denne prototype.
+```javascript
+import { SLOTS } from './model.js';
+```
 
-**Dossier:** Headquarters → Experience (eller View experience i Item Store) viser hver betjents separate levels, XP og karrierestatistik, bl.a. neutraliseringer, anholdelser, gidseludgivelser og civile reddet. Kampagnens action-XP vises live men gemmes først ved en gennemført mission, sammen med 100 generelle XP og en ny betjent. Scenarier har fortsat deres egne midlertidige betjente og påvirker ikke kampagnens erfaring. Versionsopgraderingen migrerer tidligere kampagnegemninger, beholder XP, credits og loadout, og tilføjer det nye standardvåben.
+`./model.js` betyder, at filen ligger i samme mappe som det modul, der importerer den. Ved import fra en overordnet mappe anvendes `../`.
 
-## Arkitektur
+Denne konstruktion betyder, at kataloger, modeller og hjælpefunktioner kan genbruges på tværs af menuer, simulation og testfiler. Ændringer foretages i det relevante modul frem for i flere kopier af samme kode.
 
-- dist/index.html: indlæser grafikmotoren og JavaScript-moduler.
-- dist/style.css: responsiv menu og HUD.
-- dist/src/main.js: GameController binder HTML-knapper til scener og kampagnen.
-- dist/src/model.js: Officer, Campaign, SaveManager, skills, missioner og sværhedsgrader. Uafhængig af grafikmotor.
-- dist/src/scenarios.js: SCENARIOS, faste scenariehold, uafhængige rekorder, tid og score. Tilføj nye originale scenarier her.
-- dist/src/combat.js: MissionSimulation, uafhængig af Phaser. Indeholder spillets løbende AI, bevægelsesordrer, helbred, specialevner, anholdelse, evakuering og sejr/nederlag.
-- dist/src/scenes.js: IntroScene og MissionScene nedarver fra Phaser.Scene og afbilder simulationen med grafik, animationer, input og lyd.
-- dist/src/world.js: isometrisk projektion, tre originale bykort og BFS-stifinding.
-- dist/src/audio.js: simple originalt syntetiserede UI- og kamplyde via Web Audio API.
-- dist/vendor/: lokalt Phaser-bibliotek og MIT-licens.
-- tests/: tests af kampagne, gemning, AI, kamp, pathfinding, missioner, sigtelinjer, cover, individuelle køb, våbenstatistikker, stamina, gidsler, escort, erfaringsudvikling og alle syv selvstændige scenarier.
+### 3. Klasser, objekter og OOP
 
-OOP: en Officer repræsenterer én betjent. Campaign ejer en liste af Officers. promote() er eneste sted, hvor kampagnen stiger i level og får én ny betjent. Scene-klasserne nedarver fra Phaser.Scene og implementerer selv create() og update(). MissionSimulation adskiller spilregler fra grafik og kan derfor testes i Node.js.
+Projektet anvender objektorienteret programmering til bl.a. betjente, kampagner, missioner og scener. En klasse beskriver et objekts tilstand og de metoder, der kan arbejde med tilstanden.
 
-Isometrisk koordinat:
-screenX = originX + (x-y)*tileWidth
-screenY = originY + (x+y)*tileWidth*0.48
-BFS beregner en rute mellem gangbare felter, så karaktererne går uden om bygninger.
+| OOP-princip | Hvordan det bruges i spillet |
+| --- | --- |
+| Abstraktion | `MissionSimulation` samler spillets regler uafhængigt af grafisk visning. Andre dele kan kalde dens metoder uden selv at implementere reglerne. |
+| Indkapsling | `Officer.equip()` håndterer udstyrsskift og validerer ejerskab. `SaveManager` samler gemme- og indlæsningslogikken. Dette er ansvarsmæssig indkapsling; ikke alle felter er gjort private i JavaScript. |
+| Nedarvning | `TurnMissionSimulation extends MissionSimulation` genbruger grundreglerne og tilføjer turstyring. `IntroScene` og `MissionScene` nedarver fra `Phaser.Scene`. |
+| Polymorfi | Phaser kalder sceneklassernes egne `create()`- og `update()`-metoder. `TurnMissionSimulation` implementerer også sin egen version af bl.a. `tick()` og `order()`. |
 
-## Tests
+```mermaid
+classDiagram
+    Campaign "1" *-- "0..*" Officer : roster
+    MissionSimulation <|-- TurnMissionSimulation
+    PhaserScene <|-- IntroScene
+    PhaserScene <|-- MissionScene
+    MissionScene --> TurnMissionSimulation : sim
+    GameController --> Campaign : campaign
+    GameController --> SaveManager : gem og indlæs
+    GameController --> MissionScene : koordinerer
+    class Officer {
+        +name
+        +xp
+        +inventory
+        +loadout
+        +equip(itemId)
+        +toJSON()
+    }
+    class Campaign {
+        +level
+        +roster
+        +credits
+        +promote()
+        +toJSON()
+    }
+    class TurnMissionSimulation {
+        +order()
+        +commitTurn()
+        +tick(dt)
+    }
+```
 
-`npm test` (Node.js 18+). Ingen pakker skal installeres. Tests inkluderer gennemspilning af kampagnekort og alle syv scenarier på Normal-sværhedsgrad samt nye terræn-, AI- og animationstests.
+JavaScript har ikke et formelt `interface`-keyword som C#. Projektets grænseflader består i stedet af eksporterede moduler, offentlige metoder og aftalte objektfelter, eksempelvis betjentens `id`, `name`, `inventory` og `loadout`.
 
-## Credits
+### 4. Opbygningen af en mission
 
-**Morten Hornsberg — Concept, design & development**
+Kampagne og scenarier anvender samme grundlæggende simulationssystem, men deres indhold er adskilt. Hver mission har sin egen mappe med:
 
-## Begrænsninger
+- `mission.js`: identitet, navn, historie, mål og øvrige missionsdata.
+- `map.js`: funktionen `createMap()`, som opretter eller tilpasser missionens kortdata.
+- `index.js` i den overordnede mappe: importerer og registrerer missionerne i det relevante katalog.
 
-Version 0.7.0 bruger originalt forsidebillede og procedurelt tegnede byobjekter og karakterer. Ingen Kenney-ressourcer er inkluderet. Der er endnu ikke detaljerede indendørs miljøer, komplekse animationer, multiplayer eller servergemning. Tre forskellige kampagnekort genbruges efter level 3 med stigende antal fjender (maks. 14), civile og flere betjente. Fjender kan ikke angribe civile i denne prototype. Der er ingen permanent tab af betjente eller længerevarende skader. Sværhedsgrader justerer modstandernes gameplayværdier. Browsergemning er lokal på enheden og synkroniseres ikke automatisk.
+Det betyder, at missionsindholdet er data, som den fælles motor fortolker. Hver mission behøver ikke sin egen komplette spilengine. Nye kort og missioner kan udvikles i særskilte mapper, mens eksisterende moduler genbruges.
 
-Scenario Mode er begyndelsen på et større bibliotek af originale scenarier; der er endnu ikke en scenarie-editor, detaljerede indendørs bygninger.
+### 5. Spillets programflow og game loop
 
-### 0.17.0 — Fælles bygningskatalog
-Bykortene benytter nu samme byggemodeller fra Kenney City Kit (Commercial), tilpasset spillets isometriske projektion og fælles afdæmpede palet. Scenarier beholder deres geometri, interiører og regler; specialbygninger som lagerhaller og hytter beholder deres egen grafik. Kenney (CC0) er også krediteret for udvalgte partikler fra Smoke Particles. Se `CODE_GUIDE.md` for model-ID'er og import.
+Phaser kalder `MissionScene.update()` løbende. Metoden opdaterer simulationen med `sim.tick(...)`, tegner resultatet og sender status til `GameController`. Under planlægning står simulationens spilur stille, mens renderingen stadig kan opdatere brugerfladen.
 
-## Licens og GitHub
+```mermaid
+flowchart TD
+    A["Start mission"] --> B["Opret TurnMissionSimulation"]
+    B --> C["Planlæg ordrer"]
+    C --> D["Execute Turn"]
+    D --> E["commitTurn() aktiverer ordrer"]
+    E --> F["Spillerens tur"]
+    F --> G{"Missionsresultat?"}
+    G -- Nej --> I["Modstanderens tur"]
+    G -- Ja --> J["Resultat"]
+    I --> K{"Missionsresultat?"}
+    K -- Nej --> L["startNextRound()"]
+    K -- Ja --> J
+    L --> C
+    J --> M["Kampagne eller scenarierekord opdateres"]
+```
 
-Spillet er source-available. Se `LICENSE` for vilkårene for spillets originale kode og grafik. Tredjepartslicenserne for Phaser og Kenney bevares uændret.
+Den turbaserede klasse anvender blandt andet `order()` til at planlægge handlinger, `commitTurn()` til at aktivere dem og `tick()` til at opdatere den aktuelle fase. Det er simulationen, der afgør missionsresultatet, ikke animationerne eller HTML-brugerfladen.
 
-Projektets spilbare kildefiler og alle grafikressourcer ligger i `dist/`. Denne mappe skal med i Git. Start fra projektets rod med `python -m http.server 8080 --directory dist`, og åbn `http://localhost:8080` i browseren. Kør `npm test` med Node.js 18 eller nyere for at teste projektet.
+### 6. Grafik og logik adskilles
+
+`world.js` repræsenterer spilverdenen og omregner koordinater til en isometrisk visning. Kortfelter bruges til spilberegninger, mens grafikken vises med en todimensionel projektion, der giver et 2.5D-udtryk. Stifindingen benytter BFS (Breadth-First Search) til at finde en vej gennem gangbare felter.
+
+`environment-art.js`, `vehicle-art.js`, `sprite-actors.js` og de andre grafikmoduler omsætter data til visuelle objekter. Dermed kan en grafisk ændring, f.eks. en ny bilsprite, gennemføres uden at skulle omskrive spillets missionsregler.
+
+## JavaScript-modulernes ansvar
+
+Alle filstier nedenfor er relative til `dist/src/`.
+
+| Område | Fil | Funktion og ansvar |
+| --- | --- | --- |
+| Styring | [`main.js`](dist/src/main.js) | `GameController` – menuer, HQ, Item Store, HUD, inputbinding og missionsresultater. |
+| Datamodel | [`model.js`](dist/src/model.js) | `Officer`, `Campaign`, `SaveManager`, progression, rang og datavalidering. |
+| Scener | [`scenes.js`](dist/src/scenes.js) | `IntroScene`, `MissionScene`, kamera, render-loop, sprite-visning og input. |
+| Simulation | [`combat.js`](dist/src/combat.js) | `MissionSimulation` – generelle spillemekanikker og tilstande. |
+| Ture | [`turns.js`](dist/src/turns.js) | `TurnMissionSimulation` – planlægning, faseskift, runder og resultat. |
+| Kort | [`world.js`](dist/src/world.js) | `IsometricWorld`, kortopbygning, koordinater, gangbare felter og BFS-stifinding. |
+| Synlighed | [`fog.js`](dist/src/fog.js) | `FogOfWar`, synlige områder og kontaktstatus. |
+| AI | [`enemy-ai.js`](dist/src/enemy-ai.js) | Fiktive modstanderes regelbaserede adfærd og tilstande. |
+| Døre | [`doors.js`](dist/src/doors.js) | Dørdata, rummets status og adgangsregler. |
+| Grafik | [`door-art.js`](dist/src/door-art.js) | Tegning og grafisk interaktion med døre. |
+| Grafik | [`environment-art.js`](dist/src/environment-art.js) | Terræn, bygninger, veje og miljøgrafik via `EnvironmentPainter`. |
+| Grafik | [`district-plan.js`](dist/src/district-plan.js) | Dekorativ, deterministisk byplan og omgivelser. |
+| Grafik | [`vehicle-art.js`](dist/src/vehicle-art.js) | Bilmodeller, isometrisk placering, hjulankre og parkeringsmarkeringer. |
+| Grafik | [`asset-library.js`](dist/src/asset-library.js) | Indlæsning og tegning af fælles miljøressourcer. |
+| Grafik | [`actors.js`](dist/src/actors.js), [`sprite-actors.js`](dist/src/sprite-actors.js) | Tegnede figurer, sprite-frames, positurer og animation. |
+| Grafik | [`hostage-art.js`](dist/src/hostage-art.js), [`weapon-art.js`](dist/src/weapon-art.js) | Visuelle fremstillinger af gidsler og fiktivt udstyr. |
+| Miljø | [`terrains.js`](dist/src/terrains.js) | Terræntyper, flader og bevægelsesfaktorer i spillet. |
+| Miljø | [`interiors.js`](dist/src/interiors.js), [`location-design.js`](dist/src/location-design.js) | Kompatibilitet og samling af kortdefinitioner. |
+| Udstyr | [`gear.js`](dist/src/gear.js) | Udstyrskatalog, kategorier og filtrering. |
+| Træning | [`training.js`](dist/src/training.js) | Kurser, niveauer, priser og bonusser. |
+| Missioner | [`operations.js`](dist/src/operations.js), [`mission-events.js`](dist/src/mission-events.js) | Fælles missionsfunktioner og hændelser. |
+| Historie | [`story.js`](dist/src/story.js), [`campaign/index.js`](dist/src/campaign/index.js) | Kampagnens kapitler, fortælling og historik. |
+| Scenarier | [`scenarios.js`](dist/src/scenarios.js), [`scenarios/index.js`](dist/src/scenarios/index.js) | Scenariekatalog, separate hold, score og rekorder. |
+| Indstillinger | [`settings.js`](dist/src/settings.js) | Standardværdier og validering af brugerindstillinger. |
+| Lyd | [`audio.js`](dist/src/audio.js) | `AudioFeedback` – spillets lydfeedback. |
+
+Yderligere detaljer om funktioner, metoder, datakontrakter og udviklingshistorik findes i [CODE_GUIDE.md](CODE_GUIDE.md).
+
+## Gemning af data
+
+Spillet har ingen database eller serverbaseret brugerprofil. Gemning foretages lokalt i browseren med `localStorage` og JSON.
+
+1. `Campaign.toJSON()` og `Officer.toJSON()` omdanner objekterne til data, der kan gemmes.
+2. `SaveManager.save()` serialiserer kampagnen med `JSON.stringify()`.
+3. Browseren gemmer JSON-teksten i LocalStorage.
+4. `SaveManager.load()` indlæser teksten, anvender `JSON.parse()` og gendanner kampagnen via `Campaign.restore()`.
+
+| Datanøgle | Indhold |
+| --- | --- |
+| `tactical-command-v1` | Kampagne, roster, XP, credits, udstyr og historik. Kampagnens aktuelle dataschema er version 5. |
+| `tactical-command-scenarios-v3` | Separate scenarierekorder pr. scenarie og sværhedsgrad. |
+| `tc-settings` | Brugerindstillinger og præferencer. |
+
+Når spilleren gennemfører en kampagnemission, gemmes kampagneprogressionen. Scenarier registreres separat. Browserlagringen er knyttet til browserens origin; data synkroniseres ikke automatisk mellem enheder eller forskellige hostingadresser. Rydning af browserdata kan slette gemte spil. Der er ikke et save-system midt i en igangværende mission.
+
+## Test og kvalitetssikring
+
+Projektets JavaScript-logik er adskilt fra Phaser-renderingen, så den kan regressionstestes med Nodes indbyggede test-runner.
+
+Med Node.js 18 eller nyere installeret køres følgende fra projektets rod:
+
+```bash
+npm test
+```
+
+`package.json` indeholder:
+
+```json
+{
+  "name": "tactical-command",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
+```
+
+- `private: true` forhindrer utilsigtet npm-publicering; det gør ikke GitHub-repositoryet privat.
+- `type: module` fortæller Node.js, at `.js`-filerne anvender ES-moduler.
+- `scripts.test` angiver kommandoen til at køre alle testfiler under `tests/`.
+
+| Eksempel på testfil | Hvad der testes |
+| --- | --- |
+| `model.test.js`, `progression.test.js` | Datamodel, erfaring og progression. |
+| `turns.test.js`, `scenarios.test.js` | Turstruktur, missionsmål og scenarieflow. |
+| `scenario-folders.test.js`, `story.test.js` | Registrering af missioner, kort og kampagnehistorie. |
+| `city-fog.test.js`, `doors-layout.test.js` | Synlighed, kort og dørregler. |
+| `gear-training-settings.test.js` | Udstyr, træning og indstillinger. |
+| `vehicle-art.test.js`, `asset-library.test.js` | Køretøjernes placeringsregler og grafiske hjælpefunktioner. |
+
+**Verificeret for version 0.20.2:** 123 automatiske tests bestået, 0 fejl. Testene kontrollerer spillets logik og relevante grafiske beregninger, men erstatter ikke manuel visuel afprøvning i en browser.
+
+## Begrænsninger og videreudvikling
+
+S.W.A.T. – Tactical Command er fortsat under udvikling. Version 0.20.2 er et enkeltspillerspil med isometrisk 2.5D-grafik. Der er endnu ikke online multiplayer, central database, konti, synkronisering af gemte spil eller en indbygget scenarie-editor. Bygningers ekstra etager er visuelle kulisser; de er ikke frit tilgængelige missionetager.
+
+Arkitekturen er tilrettelagt, så nye missioner, kort, grafiske aktiver og spilfunktioner kan udvikles i særskilte moduler. Detaljer om tidligere ændringer og kodekonstruktionen findes i [CODE_GUIDE.md](CODE_GUIDE.md).
+
+## Licens og credits
+
+**Copyright © 2026 Morten Hornsberg (MHornsberg).**
+
+Projektets originale kode og aktiver er source-available under vilkårene i [LICENSE](LICENSE). Spillet må spilles gratis, og kildekoden må ses og studeres. Genbrug og videreudgivelse af originalt materiale reguleres af licensens vilkår.
+
+Tredjepartsmateriale beholder sine egne licenser:
+
+- [Phaser 3.90.0 – MIT License](dist/vendor/PHASER-LICENSE.md).
+- [Kenney City Kit (Commercial) – CC0](dist/assets/kenney/LICENSE-city.txt).
+- [Kenney Smoke Particles – CC0](dist/assets/kenney/LICENSE-smoke.txt).
+
+Koncept, originalt spildesign og udvikling: **Morten Hornsberg**.
