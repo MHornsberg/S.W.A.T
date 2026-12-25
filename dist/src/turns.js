@@ -52,7 +52,9 @@ export class TurnMissionSimulation extends MissionSimulation {
   /** Bankens talsperson kan kontaktes, selv om kortets kontakter er skjult. */
   get bankDialogueContact() {
     const contact = this.enemies[0];
-    return this.mission.hostageScene && contact?.state === 'hostile' ? contact : null;
+    if(!this.mission.hostageScene)return null;
+    if(contact?.state==='hostile')return contact;
+    return this.enemies.find(e=>e.state==='hostile'&&this.visibleToSquad(e))??null;
   }
 
   /** Talspersonen kan kontaktes uden syn; øvrige mistænkte skal være synlige. */
@@ -87,7 +89,6 @@ export class TurnMissionSimulation extends MissionSimulation {
     if(['engage','arrest','negotiate'].includes(type)){
       const e=this.enemies.find(e=>e.id===target&&!resolved(e));
       if(!e||requireSight&&!this.visibleToSquad(e)||type==='negotiate'&&e.state!=='hostile')return false;
-      if(this.mission.hostageScene&&type==='arrest'&&e.state==='hostile'){this.report('Arrest refused. Suspect must surrender first.');return false}
       if(type==='engage'&&protectedContact(this,e)){this.report('Protected contact: use dialogue.');return false}
     }
     if(type==='rescue'){

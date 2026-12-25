@@ -21,7 +21,7 @@ const $=s=>document.querySelector(s);
 const htmlText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mark='<span class="mark" aria-hidden="true">TC</span>';
 const top=(right='')=>'<header class="topbar"><div class="brand">'+mark+'TACTICAL COMMAND</div><div class="top-actions">'+right+'</div></header>';
-const bottom='<footer class="bottomline"><span>Morten Hornsberg</span><span>BUILD 0.22.0</span></footer>';
+const bottom='<footer class="bottomline"><span>Morten Hornsberg</span><span>BUILD 0.22.1</span></footer>';
 /** Hovedklasse, der forbinder DOM, Phaser, kampagnesave og missioner. */
 class GameController {
   /** Indlæs settings/save, opret Phaser og vis intro. */
@@ -31,8 +31,8 @@ class GameController {
   /** Vis introduktionsskærmen. */
   intro(){this.root.innerHTML='<div class="intro"><div class="intro-logo">'+mark+'<h1>SWAT</h1><p>TACTICAL COMMAND</p><div class="load"></div></div><button id="skip" class="ghost skip">Skip intro</button></div>';this.bind('skip',()=>this.menu());this.introTimer=setTimeout(()=>this.menu(),2450)}
   /** Vis hovedmenuen. */
-  menu(){clearTimeout(this.introTimer);if(this.activeScene){this.game.scene.stop('Mission');this.game.scene.start('Intro')}this.screen='menu';this.campaign=SaveManager.load()??this.campaign;this.campaign?.setCareerLevel(this.career.careerLevel);this.root.innerHTML=top('<button id="fullscreen" class="ghost fullscreen">Fullscreen</button>')+'<section class="menu-screen"><div class="menu-content"><p class="eyebrow">Tactical Strategy</p><h1 class="menu-title">SWAT</h1><p class="subtitle">TACTICAL COMMAND</p><p class="description">Build your unit. Plan each turn. React to changing mission objectives and lead your officers to command.</p>'+this.careerPanel()+(this.interruptedResult?'<p class="career-warning">Previous active mission was interrupted. Level Score: '+this.career.levelScore+'</p>':'')+'<div class="menu-buttons"><button id="campaign-mode">Campaign mode <small>'+(this.campaign?(this.campaign.completed?'Completed':'Chapter '+this.campaign.level):'Operation Glass Harbor')+'</small></button><button id="scenario-mode">Scenario mode <small>Standalone operations</small></button><button id="settings">Settings</button><button id="credits">Credits</button></div></div></section>'+bottom;
-    this.bind('fullscreen',()=>this.fullscreen());this.bind('campaign-mode',()=>this.campaignMenu());this.bind('scenario-mode',()=>this.scenarioMenu());this.bind('settings',()=>this.showSettings());this.bind('credits',()=>this.modal('<h2>About the game</h2><div class="creator-credit"><span class="kicker">Concept, design &amp; development</span><h3>Morten Hornsberg</h3></div><h3>Strategy with a purpose</h3><p>SWAT — Tactical Command was created around the idea that a police strategy game should reward judgement, teamwork and responsibility, not simply the number of opponents defeated. Build a specialist unit, develop its officers, protect civilians and make decisions that shape the course of an investigation.</p><p>Every operation puts the player in a different situation. The turn-based format gives you time to think; evolving objectives and character behaviour demand that you adapt. The campaign follows an original story, while independent scenarios explore different challenges.</p><h3>Technology &amp; artwork</h3><p>An independent browser game developed with JavaScript and Phaser 3.90.0 (MIT), featuring original illustrations, characters and procedural environments. City buildings and selected visual particles use Kenney City Kit (Commercial) and Smoke Particles (CC0), adapted to a shared visual palette. All characters, events and gameplay statistics are fictional.</p><a class="ghost" href="./tactical-command-source.zip" download>Download JavaScript source (ZIP)</a><button id="close-modal" class="primary">Back</button>'))}
+  menu(){clearTimeout(this.introTimer);if(this.activeScene){this.game.scene.stop('Mission');this.game.scene.start('Intro')}this.screen='menu';this.campaign=SaveManager.load()??this.campaign;this.campaign?.setCareerLevel(this.career.careerLevel);this.root.innerHTML=top('<button id="fullscreen" class="ghost fullscreen">Fullscreen</button>')+'<section class="menu-screen"><div class="menu-content"><p class="eyebrow">Tactical Strategy</p><h1 class="menu-title">SWAT</h1><p class="subtitle">TACTICAL COMMAND</p><p class="description">Build your unit. Plan each turn. React to changing mission objectives and lead your officers to command.</p>'+this.careerPanel()+(this.interruptedResult?'<p class="career-warning">Previous active mission was interrupted. Level Score: '+this.career.levelScore+'</p>':'')+'<div class="menu-buttons"><button id="campaign-mode">Campaign mode <small>'+(this.campaign?(this.campaign.completed?'Completed':'Chapter '+this.campaign.level):'Operation Glass Harbor')+'</small></button><button id="scenario-mode">Scenario mode <small>Standalone operations</small></button><button id="settings">Settings</button><button id="credits">Credits</button><button id="reset-progress" class="reset-progress">Start over <small>Reset all progress</small></button></div></div></section>'+bottom;
+    this.bind('fullscreen',()=>this.fullscreen());this.bind('campaign-mode',()=>this.campaignMenu());this.bind('scenario-mode',()=>this.scenarioMenu());this.bind('settings',()=>this.showSettings());this.bind('reset-progress',()=>this.confirmResetProgress());this.bind('credits',()=>this.modal('<h2>About the game</h2><div class="creator-credit"><span class="kicker">Concept, design &amp; development</span><h3>Morten Hornsberg</h3></div><h3>Strategy with a purpose</h3><p>SWAT — Tactical Command was created around the idea that a police strategy game should reward judgement, teamwork and responsibility, not simply the number of opponents defeated. Build a specialist unit, develop its officers, protect civilians and make decisions that shape the course of an investigation.</p><p>Every operation puts the player in a different situation. The turn-based format gives you time to think; evolving objectives and character behaviour demand that you adapt. The campaign follows an original story, while independent scenarios explore different challenges.</p><h3>Technology &amp; artwork</h3><p>An independent browser game developed with JavaScript and Phaser 3.90.0 (MIT), featuring original illustrations, characters and procedural environments. City buildings and selected visual particles use Kenney City Kit (Commercial) and Smoke Particles (CC0), adapted to a shared visual palette. All characters, events and gameplay statistics are fictional.</p><a class="ghost" href="./tactical-command-source.zip" download>Download JavaScript source (ZIP)</a><button id="close-modal" class="primary">Back</button>'))}
   /** Vis fortsæt/nyt spil og kampagnefremskridt. */
   campaignMenu(){
     this.screen='campaign-menu';const c=this.campaign;
@@ -147,6 +147,41 @@ class GameController {
   modal(html){this.closeModal();const div=document.createElement('div');div.className='modal-wrap';div.id='modal';div.innerHTML='<section class="panel modal" role="dialog" aria-modal="true">'+html+'</section>';this.root.append(div);this.bind('close-modal',()=>this.closeModal());div.querySelector('button')?.focus({preventScroll:true})}
   /** Fjern det aktive dialogvindue. */
   closeModal(){$('#modal')?.remove()}
+  /** Nulstil kun spillets egne gemte fremskridt. Behold brugerindstillinger. */
+  confirmResetProgress(){
+    this.modal('<h2>Start completely over?</h2>'+
+      '<p>This permanently resets your campaign, squad, credits, career rank, Level Score, mission attempts and scenario records. Your settings are kept.</p>'+
+      '<button class="primary" id="confirm-reset-progress">Reset all game progress</button>'+
+      '<button class="ghost" id="close-modal">Cancel</button>');
+    this.bind('confirm-reset-progress',()=>this.resetGameProgress());
+  }
+
+  resetGameProgress(){
+    // Denne funktion bruges kun fra hovedmenuen efter bekræftelse.
+    if(this.screen!=='menu')return false;
+    const keys=[SaveManager.key,CareerProfile.key,ScenarioRecords.key];
+    let backup;
+    try{
+      backup=keys.map(key=>[key,localStorage.getItem(key)]);
+      for(const key of keys)localStorage.removeItem(key);
+    }catch{
+      if(backup)for(const [key,value] of backup){
+        try{if(value!==null)localStorage.setItem(key,value);else localStorage.removeItem(key)}catch{}
+      }
+      this.modal('<h2>Could not reset progress</h2><p>Browser storage could not be updated. Check browser storage permissions before trying again.</p><button class="ghost" id="close-modal">Back</button>');
+      return false;
+    }
+    this.audio.stopSpeech();
+    this.campaign=null;
+    this.career=new CareerProfile();
+    this.scenarioRecords=new ScenarioRecords();
+    this.interruptedResult=null;
+    this.careerSaved=true;
+    this.closeModal();
+    this.menu();
+    return true;
+  }
+
   /** Bed om bekræftelse før en kampagne erstattes. */
   confirmNew(){this.modal('<h2>Start a new campaign?</h2><p>This replaces your existing story and squad save. Your career Level Score and rank are retained.</p><button id="confirm-new" class="primary">Start new campaign</button><button class="ghost" id="close-modal">Cancel</button>');this.bind('confirm-new',()=>this.newGame())}
   /** Opret og gem en ny kampagne. */
@@ -272,7 +307,7 @@ class GameController {
       $('#negotiate').insertAdjacentHTML('afterend',
         '<button class="ghost cmd" id="bank-dialogue-order">Negotiate with bank</button>');
       $('#respond-demand').insertAdjacentHTML('beforebegin',
-        '<button class="ghost response-button" id="bank-dialogue">Negotiate with bank</button>');
+        '<button class="primary response-button bank-radio-primary" id="bank-dialogue">Negotiate with bank</button>');
       const planDialogue=()=>this.openBankDialogue(scene);
       this.bind('bank-dialogue',planDialogue);
       this.bind('bank-dialogue-order',planDialogue);
@@ -329,7 +364,7 @@ class GameController {
 
   /** Fem reelle valg. Se bankens krav og den seneste reaktion før beslutningen. */
   openBankDialogue(scene, contactId=null) {
-    if(scene.openingActive||scene.paused||scene.finished||!scene.activeUnit||scene.activeUnit.hp<=0) return;
+    if(scene.openingActive||scene.paused||scene.finished||!scene.sim.planning||!scene.activeUnit||scene.activeUnit.hp<=0) return;
     const sim=scene.sim, officer=scene.activeUnit, offer=sim.getDialogueOffer(contactId);
     if(!offer) return;
     if([...sim.plans].some(([id,plan])=>id!==officer.id&&plan.type==='bank-dialogue')) {
@@ -345,7 +380,7 @@ class GameController {
 
     const latest=offer.prompt===offer.demandText?'':'<div class="dialogue-bubble"><strong>Latest suspect reply</strong><p>'+htmlText(offer.prompt)+'</p></div>';
     this.modal('<div class="kicker">NEGOTIATION · ROUND '+sim.round+'</div>'+
-      '<h2>Choose your response</h2><p>'+htmlText(officer.officer.name)+' · Dialogue score '+sim.dialogueScore+'</p>'+
+      '<h2>Choose your response</h2><p>Choose a reply, then speak and execute the round, or queue it alongside other orders.</p><p>'+htmlText(officer.officer.name)+' · Dialogue score '+sim.dialogueScore+'</p>'+
       '<div class="dialogue-bubble bank-demand"><strong>Current demand · '+htmlText(offer.demandTitle)+'</strong><p>'+htmlText(offer.demandText)+'</p></div>'+
       latest+
       '<p class="dialogue-state">Trust '+offer.trust+'/100 · '+htmlText(sim.negotiationState.toUpperCase())+'</p>'+
@@ -353,15 +388,33 @@ class GameController {
       '<div class="dialogue-options">'+offer.options.map((option,i)=>
         '<button class="ghost" id="dialogue-option-'+i+'">'+htmlText(option.text)+'</button>').join('')+'</div>'+
       '<p class="bank-voice-status" id="bank-voice-status" role="status"></p>'+
-      '<button class="ghost" id="replay-dialogue">Replay voice</button><button class="ghost" id="cancel-dialogue">Cancel</button>');
+      '<button class="primary" id="speak-dialogue" disabled>Speak &amp; execute turn</button>'+
+      '<button class="ghost" id="plan-dialogue" disabled>Queue reply and plan other orders</button>'+
+      '<button class="ghost" id="replay-dialogue">Replay voice</button><button class="ghost" id="cancel-dialogue">Plan other orders</button>');
     const speak=()=>this.playBankVoices(offer.promptVoices);
-    speak();
+    // Historikken vises, men dialogens sidste replik afspilles ikke igen automatisk.
     this.bind('replay-dialogue',speak);
     this.bind('cancel-dialogue',()=>{this.audio.stopSpeech();scene.paused=false;this.closeModal();this.updateMission(scene)});
+    let selected=null;
     offer.options.forEach((option,i)=>this.bind('dialogue-option-'+i,()=>{
-      if(!sim.order(officer.id,'bank-dialogue',{contactId:offer.contactId,optionId:option.id})) return;
-      this.audio.stopSpeech();scene.paused=false;this.closeModal();this.updateMission(scene);
+      selected=option;
+      offer.options.forEach((_,n)=>{
+        const button=$('#dialogue-option-'+n);
+        if(button){
+          button.classList.toggle('selected',n===i);
+          button.setAttribute('aria-pressed',String(n===i));
+        }
+      });
+      $('#speak-dialogue').disabled=false;
+      $('#plan-dialogue').disabled=false;
     }));
+    const submit=execute=>{
+      if(!selected||!sim.order(officer.id,'bank-dialogue',{contactId:offer.contactId,optionId:selected.id}))return;
+      this.audio.stopSpeech();scene.paused=false;this.closeModal();this.updateMission(scene);
+      if(execute)scene.executeTurn();
+    };
+    this.bind('speak-dialogue',()=>submit(true));
+    this.bind('plan-dialogue',()=>submit(false));
   }
 
   /** Vis både den valgte replik og bankens konkrete reaktion. */
@@ -377,13 +430,18 @@ class GameController {
       '<p>Trust '+exchange.trust+'/100 · Resolve '+exchange.resolve+'/'+exchange.maxResolve+' · '+htmlText(exchange.state.toUpperCase())+'</p>'+
       '<p class="bank-voice-status" id="bank-voice-status" role="status"></p>'+
       '<button class="ghost" id="replay-dialogue">Replay dialogue</button>'+
-      '<button class="primary" id="continue-dialogue-turn">Continue turn</button>');
+      (exchange.surrendered?'<p class="dialogue-state">Suspect surrendered. Select Arrest when the contact is visible.</p>':'')+
+      '<button class="primary" id="continue-dialogue-turn">'+(exchange.surrendered?'Continue turn':'Continue negotiation')+'</button>'+
+      '<button class="ghost" id="plan-after-dialogue">Finish turn and plan other orders</button>');
     const speak=()=>this.playBankVoices([exchange.officerVoice,...exchange.replyVoices]);
     speak();
     this.bind('replay-dialogue',speak);
-    this.bind('continue-dialogue-turn',()=>{
+    const resume=continueTalking=>{
+      scene.resumeBankContact=continueTalking&&!exchange.surrendered?exchange.contactId:null;
       this.audio.stopSpeech();scene.paused=false;this.closeModal();this.updateMission(scene);
-    });
+    };
+    this.bind('continue-dialogue-turn',()=>resume(true));
+    this.bind('plan-after-dialogue',()=>resume(false));
   }
 
   /** Åbn/luk kompakt missionsmenu. Skjult er standard; spillet fortsætter uændret. */
@@ -452,10 +510,10 @@ class GameController {
         const button=$('#'+id);
         if(!button) continue;
         button.disabled=!planning||scene.openingActive||scene.paused||scene.finished||!u||u.hp<=0||!dialogue||!!assignedDialogue;
-        button.textContent=!dialogue?'Bank contact resolved':ownDialogue?'Dialogue planned':assignedDialogue?'Dialogue assigned':'Negotiate with bank';
+        button.textContent=!dialogue?'Locate next suspect':ownDialogue?'Dialogue planned':assignedDialogue?'Dialogue assigned':'Negotiate with bank';
         button.title=dialogue
-          ? 'Choose one of five lines for the bank spokesperson, then execute the turn.'
-          : 'Negotiate with visible suspects individually using Orders.';
+          ? 'Choose one of five responses, then speak and execute the turn.'
+          : 'The previous contact is resolved. Locate other suspects or arrest surrendered contacts.';
       }
       const response=$('#respond-demand');
       if(response){
@@ -505,7 +563,7 @@ class GameController {
     $('#mini-order').textContent=scene.feedback&&Date.now()<scene.feedbackUntil?scene.feedback:sim.orderLabel(u)+' · '+(scene.mode==='auto'?'Move / auto':scene.mode);
     $('#prev-unit').disabled=$('#next-unit').disabled=s.officers<2;
     for(const mode of ['auto','engage','negotiate','arrest','door']){$('#'+mode).classList.toggle('active-command',scene.mode===mode);$('#'+mode).setAttribute('aria-pressed',String(scene.mode===mode))}
-    const instruction=scene.mode==='door'?'Tap a door to plan opening or closing it.':scene.mode==='cover'?'Choose highlighted cover beside a physical object.':scene.mode==='negotiate'?(scene.mission.hostageScene?'Select a visible hostile suspect, or use Negotiate with bank for the spokesperson.':'Select a hostile suspect to negotiate from a distance.'):scene.mode==='arrest'?'Select a suspect to demand surrender and arrest.':scene.mode==='engage'?'Select a hostile suspect to engage.':'Tap terrain to move. Drag to pan; use Map to explore.';
+    const instruction=scene.mode==='door'?'Tap a door to plan opening or closing it.':scene.mode==='cover'?'Choose highlighted cover beside a physical object.':scene.mode==='negotiate'?(scene.mission.hostageScene?'Select a visible hostile suspect, or use Negotiate with bank for the spokesperson.':'Select a hostile suspect to negotiate from a distance.'):scene.mode==='arrest'?(scene.mission.hostageScene?'Select a visible suspect to attempt arrest. Forced arrest can cost Level Score when hostages are held.':'Select a suspect to demand surrender and arrest.'):scene.mode==='engage'?'Select a hostile suspect to engage.':'Tap terrain to move. Drag to pan; use Map to explore.';
     $('#group').classList.toggle('active-command',scene.group);$('#group').setAttribute('aria-pressed',String(scene.group));$('#instruction').textContent=(!planning?'Orders locked · '+(sim.phase==='player'?'Player acting':'Enemy acting')+' · ':'')+(scene.group?'All units':u.officer.name+' · '+(u.detected?'DETECTED':u.inCover?'IN COVER · HIDDEN':'HIDDEN'))+' · '+instruction;$('#cover').classList.toggle('active-command',scene.mode==='cover'||u.inCover);$('#sprint').disabled=!planning||!scene.group&&sim.escortedBy(u).length>0;$('#sprint').title=$('#sprint').disabled?'Escort pace: civilian follows selected officer':'Toggle sprint';$('#sprint').classList.toggle('active-command',u.sprint);$('#sprint').setAttribute('aria-pressed',String(u.sprint));$('#live-loadout').textContent=u.officer.gear.weapon.name+' · '+u.modifiers.weaponDamage+' HP/hit · '+Math.round(sim.effectiveAccuracy(u)*100)+'% ACC · '+Math.floor(u.stamina)+'/'+u.maxStamina+' STA · +'+experienceTotal(u.earnedXP)+' XP';$('#kit').hidden=!u.modifiers.medkit;$('#kit').disabled=!planning||u.kitUsed||u.hp>=u.maxHp||u.hp<=0;$('#kit').textContent=u.kitUsed?'Kit used':sim.supportPlans.get(u.id)==='kit'?'Kit queued · cancel':'Queue medical kit';
     const cooldown=Math.max(0,Math.ceil(u.skillAt-sim.time));$('#skill').textContent=u.officer.specialization.ability+(sim.supportPlans.get(u.id)==='skill'?' · queued':cooldown?' ('+cooldown+'s)':'');$('#skill').title=u.officer.specialization.description;$('#skill').disabled=!planning||!!cooldown||u.hp<=0||scene.finished;
     $('#radio-log').textContent=sim.log[0]||'';

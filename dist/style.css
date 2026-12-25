@@ -4474,3 +4474,18 @@ input:focus-visible {
     color: #b7c8d1;
     font-size: 0.85rem;
 }
+
+/* Bankens dialog: valgt svar og direkte adgang til radioen. */
+.dialogue-options button.selected {
+    border-color: #d7ed9f;
+    background: rgba(215, 237, 159, 0.14);
+    color: #e8f4ce;
+}
+
+.bank-radio-primary {
+    font-weight: 700;
+}
+
+.menu-buttons .reset-progress {
+    border-left-color: #9c655f;
+}

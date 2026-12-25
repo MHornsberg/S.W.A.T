@@ -151,7 +151,9 @@ export class MissionScene extends Phaser.Scene {
     if(previous?.phase==='bank-dispatch'||previous?.voice)this.controller.audio.stopSpeech();
     this.openingIndex++;this.openingElapsed=0;this.showOpeningStep();
   }
-  finishOperation(){if(!this.openingActive)return;this.openingActive=false;this.controller.startCareerAttempt(this);if(this.previousZoom){this.cameras.main.setZoom(this.previousZoom);this.previousZoom=null;}this.openingOverlay?.remove();this.controller.root.querySelector('#tactical-hud')?.removeAttribute('inert');this.controller.root.querySelector('#tactical-hud')?.classList.remove('intro-hud');this.fogRevision=-1;this.focusUnit();this.controller.updateMission(this);this.render();}
+  finishOperation(){if(!this.openingActive)return;this.openingActive=false;this.controller.audio?.stopSpeech?.();this.controller.startCareerAttempt(this);if(this.previousZoom){this.cameras.main.setZoom(this.previousZoom);this.previousZoom=null;}this.openingOverlay?.remove();this.controller.root.querySelector('#tactical-hud')?.removeAttribute('inert');this.controller.root.querySelector('#tactical-hud')?.classList.remove('intro-hud');this.fogRevision=-1;this.focusUnit();this.controller.updateMission(this);this.render();
+    if(this.mission?.hostageScene)this.controller.openBankDialogue?.(this);
+  }
   animateOperation(dt){
     if(!this.openingActive)return;
     this.openingElapsed+=dt;
@@ -485,6 +487,14 @@ export class MissionScene extends Phaser.Scene {
     }
   }
   /** Phasers frame-loop: opdatér simulation og grafik samt HUD. */
+  /** Genåbn den samme samtale én gang, når næste planlægningsrunde begynder. */
+  resumeBankDialogue(){
+    if(!this.sim.planning||this.resumeBankContact==null)return;
+    const id=this.resumeBankContact;
+    this.resumeBankContact=null;
+    if(this.sim.dialogueContact(id))this.controller.openBankDialogue(this,id);
+  }
+
   update(_time,delta){
     if(this.controller?.settings.motion&&!this.paused)this.animationTime+=Math.min(.1,delta/1000);
     if(!this.views||this.paused||this.finished)return;
@@ -493,6 +503,7 @@ export class MissionScene extends Phaser.Scene {
     if(k&&(k.left.isDown||k.right.isDown||k.up.isDown||k.down.isDown))this.constrainCamera();
     this.sim.tick(delta/1000*this.controller.settings.turnSpeed);this.render();
     if(this.activeUnit?.hp<=0){const next=this.units.findIndex(u=>u.hp>0);if(next>=0)this.selected=next}
+    this.resumeBankDialogue();
     if(_time-this.lastHud>180){this.lastHud=_time;this.controller.updateMission(this)}
     if(this.sim.result){this.finished=true;this.controller.updateMission(this);if(this.sim.result==='success')this.controller.completeMission(this);else this.controller.failMission(this)}
   }

@@ -102,112 +102,179 @@ export const OFFICER_LINES = {
 
 // Bankrøvernes åbning, krav og mulige reaktioner på konkrete valg.
 // Hvert navn bruges af dialogmotoren. Behold navnene ved tekstændringer.
+// Redigér tekst her. En ny tekst kræver en tilsvarende ny indtaling.
+// audio: null betyder bevidst tekst uden syntetisk reserve-stemme.
 export const SUSPECT_LINES = {
     order: {
         text: "Everybody down! Arms out to your sides! Stay down!",
-        audio: "suspect-order.mp3",
+        audio: "male-suspect-order.mp3",
         recordedText: "Everybody down! Arms out to your sides! Stay down!"
     },
     demandCash: {
         text: "We want the money. And we want to come out of this alive.",
-        audio: "suspect-demand-cash.mp3",
+        audio: "male-suspect-demand-cash.mp3",
         recordedText: "We want the money. And we want to come out of this alive."
     },
     demandSafety: {
         text: "We want to know nobody else will get hurt. Then we can talk about the hostages.",
-        audio: "suspect-demand-safety.mp3",
+        audio: "male-suspect-demand-safety.mp3",
         recordedText: "We want to know nobody else will get hurt. Then we can talk about the hostages."
     },
     demandMedical: {
         text: "One of us is hurt. We need medical help. That's what we need first.",
-        audio: "suspect-demand-medical.mp3",
+        audio: "male-suspect-demand-medical.mp3",
         recordedText: "One of us is hurt. We need medical help. That's what we need first."
     },
     cashAgain: {
         text: "You heard me. We want the money. I'm not agreeing to anything else yet.",
-        audio: "suspect-cash-again.mp3",
+        audio: "male-suspect-cash-again.mp3",
         recordedText: "You heard me. We want the money. I'm not agreeing to anything else yet."
     },
     safetyAgain: {
         text: "I need to know we can all come out safely. That's what matters now.",
-        audio: "suspect-safety-again.mp3",
+        audio: "male-suspect-safety-again.mp3",
         recordedText: "I need to know we can all come out safely. That's what matters now."
     },
     medicalAgain: {
         text: "We need help for the injured person. Can you do something about that?",
-        audio: "suspect-medical-again.mp3",
+        audio: "male-suspect-medical-again.mp3",
         recordedText: "We need help for the injured person. Can you do something about that?"
     },
     releaseNo: {
         text: "No. Not yet. You haven't answered our demands.",
-        audio: "suspect-release-no.mp3",
+        audio: "male-suspect-release-no.mp3",
         recordedText: "No. Not yet. You haven't answered our demands."
     },
     releaseOne: {
         text: "All right. One person can go. The rest stay here for now.",
-        audio: "suspect-release-one.mp3",
+        audio: "male-suspect-release-one.mp3",
         recordedText: "All right. One person can go. The rest stay here for now."
     },
     releaseNone: {
         text: "There's nobody left for me to release. We need to finish talking.",
-        audio: "suspect-release-none.mp3",
+        audio: "male-suspect-release-none.mp3",
         recordedText: "There's nobody left for me to release. We need to finish talking."
     },
     listenYes: {
         text: "Okay. At least you're listening. Let's talk.",
-        audio: "suspect-listen-yes.mp3",
+        audio: "male-suspect-listen-yes.mp3",
         recordedText: "Okay. At least you're listening. Let's talk."
     },
     listenNo: {
         text: "I already told you what we want. Stop asking the same question.",
-        audio: "suspect-listen-no.mp3",
+        audio: "male-suspect-listen-no.mp3",
         recordedText: "I already told you what we want. Stop asking the same question."
     },
     safetyYes: {
         text: "Nobody else needs to get hurt. I'll hear you out.",
-        audio: "suspect-safety-yes.mp3",
-        recordedText: "Nobody else needs to get hurt. I'll hear you out."
+        audio: null,
+        recordedText: null
     },
     safetyNo: {
         text: "Words aren't enough. I don't trust you yet.",
-        audio: "suspect-safety-no.mp3",
-        recordedText: "Words aren't enough. I don't trust you yet."
+        audio: null,
+        recordedText: null
     },
     timeYes: {
         text: "All right. We'll keep talking, but we need to see progress.",
-        audio: "suspect-time-yes.mp3",
-        recordedText: "All right. We'll keep talking, but we need to see progress."
+        audio: null,
+        recordedText: null
     },
     timeNo: {
         text: "You're stalling. We're running out of patience.",
-        audio: "suspect-time-no.mp3",
-        recordedText: "You're stalling. We're running out of patience."
+        audio: null,
+        recordedText: null
     },
     termsYes: {
         text: "That's a start. I'm willing to discuss what happens next.",
-        audio: "suspect-terms-yes.mp3",
-        recordedText: "That's a start. I'm willing to discuss what happens next."
+        audio: null,
+        recordedText: null
     },
     termsNo: {
         text: "No deal. I want a real answer, not another promise.",
-        audio: "suspect-terms-no.mp3",
-        recordedText: "No deal. I want a real answer, not another promise."
+        audio: null,
+        recordedText: null
     },
     warning: {
         text: "Enough! Take us seriously. Someone is going to get hurt.",
-        audio: "suspect-warning.mp3",
-        recordedText: "Enough! Take us seriously. Someone is going to get hurt."
+        audio: null,
+        recordedText: null
     },
     surrender: {
         text: "Okay. It's over. I'm surrendering.",
-        audio: "suspect-surrender.mp3",
-        recordedText: "Okay. It's over. I'm surrendering."
+        audio: null,
+        recordedText: null
     },
     repeat: {
         text: "You keep saying the same thing. Give me a different answer.",
-        audio: "suspect-repeat.mp3",
-        recordedText: "You keep saying the same thing. Give me a different answer."
-    }
+        audio: null,
+        recordedText: null
+    },
+    releaseNo2: {
+        text: "Not yet. We have to know where this conversation is going.",
+        audio: null,
+        recordedText: null
+    },
+    releaseOne2: {
+        text: "I'm letting another person go. We still need to talk.",
+        audio: null,
+        recordedText: null
+    },
+    releaseNone2: {
+        text: "I've released everyone I was holding. What happens now?",
+        audio: "male-suspect-release-none-2.mp3",
+        recordedText: "I've released everyone I was holding. What happens now?"
+    },
+    listenYes2: {
+        text: "I can hear you're trying. Give me a moment.",
+        audio: "male-suspect-listen-yes-2.mp3",
+        recordedText: "I can hear you're trying. Give me a moment."
+    },
+    listenNo2: {
+        text: "You're asking me again, but I need you to answer.",
+        audio: "male-suspect-listen-no-2.mp3",
+        recordedText: "You're asking me again, but I need you to answer."
+    },
+    safetyYes2: {
+        text: "All right. I want a peaceful ending too.",
+        audio: "male-suspect-safety-yes-2.mp3",
+        recordedText: "All right. I want a peaceful ending too."
+    },
+    safetyNo2: {
+        text: "I need more than assurances before I agree.",
+        audio: "male-suspect-safety-no-2.mp3",
+        recordedText: "I need more than assurances before I agree."
+    },
+    timeYes2: {
+        text: "We can take a moment, but let's make some progress.",
+        audio: "male-suspect-time-yes-2.mp3",
+        recordedText: "We can take a moment, but let's make some progress."
+    },
+    timeNo2: {
+        text: "We've been talking long enough. What is your answer?",
+        audio: "male-suspect-time-no-2.mp3",
+        recordedText: "We've been talking long enough. What is your answer?"
+    },
+    termsYes2: {
+        text: "Okay, we're closer to an agreement. Keep going.",
+        audio: "male-suspect-terms-yes-2.mp3",
+        recordedText: "Okay, we're closer to an agreement. Keep going."
+    },
+    termsNo2: {
+        text: "That doesn't answer my question. Tell me what you can actually do.",
+        audio: "male-suspect-terms-no-2.mp3",
+        recordedText: "That doesn't answer my question. Tell me what you can actually do."
+    },
+    warning2: {
+        text: "I'm losing patience here. We need an answer now.",
+        audio: "male-suspect-warning-2.mp3",
+        recordedText: "I'm losing patience here. We need an answer now."
+    },
+    repeat2: {
+        text: "I heard that already. Let's talk about something new.",
+        audio: "male-suspect-repeat-2.mp3",
+        recordedText: "I heard that already. Let's talk about something new."
+    },
 };
 
 // Mulige hovedkrav. Et krav vælges ved missionsstart og huskes gennem missionen.

@@ -202,7 +202,7 @@ export class MissionSimulation {
     if(type==='move'){if(!target||!isWalkable(target.x,target.y,this.layout))return false;u.inCover=false;u.order={type,target:center(target)};this.go(u,u.order.target);return true}
     if(type==='engage'||type==='arrest'||type==='negotiate'){
       const e=this.enemies.find(e=>e.id===target&&!resolved(e));if(!e||requireSight&&!this.visibleToSquad(e))return false;
-      if(this.mission.hostageScene&&type==='arrest'&&e.state==='hostile'){this.report('Suspect refuses arrest. Obtain surrender first.');return false}
+
       if(type==='engage'&&protectedContact(this,e)){this.report('Contact protected by civilian safety rules. Use dialogue.');return false}
       if(type==='engage'&&e.state==='surrendered')type='arrest';if(type==='negotiate'&&e.state!=='hostile')return false;
       u.order={type,target:e,requireSight,lastKnown:{x:e.x,y:e.y}};u.path=[];u.repathAt=0;this.report(u.officer.name+': '+(type==='engage'?'Engaging':type==='negotiate'?'Negotiating with':'Arrest order')+' suspect '+e.id+'.');return true
@@ -224,7 +224,7 @@ export class MissionSimulation {
     if(this.mission.hostageScene&&['arrest','engage'].includes(type)){
       const e=this.enemies.find(e=>e.id===target&&!resolved(e));
       if(!e)return false;
-      if(type==='arrest'&&e.state==='hostile'){this.report('Arrest refused. Suspect must surrender first.');return false}
+
       if(type==='engage'&&protectedContact(this,e)){this.report('Contact protected by civilian safety rules. Use dialogue.');return false}
     }
     if(requireSight&&['engage','arrest','negotiate'].includes(type)&&!this.enemies.some(e=>e.id===target&&!resolved(e)&&this.visibleToSquad(e)))return false;
@@ -247,6 +247,40 @@ export class MissionSimulation {
   }
   /** Ændr en fjendes tilstand til overgivelse og registrér kontakt/erfaring. */
   surrender(e,u=null,source='combat'){if(e.state!=='hostile')return;e.state='surrendered';e.path=[];this.fog.confirm('enemy',e);if(u){if(source==='negotiation'){u.service.negotiations++;this.award(u,'negotiation',35);const hostages=this.civilians.filter(c=>c.guardId===e.id&&c.state==='hostage');if(hostages.length){u.service.hostageNegotiations+=hostages.length;this.award(u,'negotiation',25*hostages.length);this.report(u.officer.name+' negotiated release of '+hostages.length+' hostage(s).')}}else this.award(u,'combat',18)}this.report('Suspect '+e.id+' surrendered. Arrest required.');if(this.mission.hostageScene){refreshThreat(this);if(source==='negotiation')this.onDialogueSurrender?.(e)}}
+  /** Afslut en anholdelse, efter at spillets modstandskontrol er bestået. */
+  completeArrest(t,u){
+    t.state='arrested';
+    t.path=[];
+    this.fog.confirm('enemy',t);
+    u.order=null;
+    u.path=[];
+    u.service.arrests++;
+    this.award(u,'negotiation',25);
+    this.report('Suspect '+t.id+' arrested.');
+    if(this.mission.hostageScene)refreshThreat(this);
+  }
+
+  /** Fiktiv modstandskontrol: én tvungen anholdelse per kontakt og runde. */
+  forceBankArrest(t,u){
+    const window=this.round??Math.floor(this.time/2.5);
+    u.order=null;
+    u.path=[];
+    if(t.lastArrestWindow===window)return false;
+    t.lastArrestWindow=window;
+    if(protectedContact(this,t)){
+      this.recordConsequence('bank-arrest-risk-'+t.id+'-'+window,
+        'Forced arrest while a hostage is at risk',CAREER_POINTS.risk);
+    }
+    t.resolve=Math.max(0,t.resolve-24);
+    if(t.resolve===0){
+      this.surrender(t,u,'combat');
+      this.completeArrest(t,u);
+      return true;
+    }
+    this.report('Suspect '+t.id+' resisted arrest. Resolve '+t.resolve+'/'+t.maxResolve+'. Negotiate or try again next round.');
+    return false;
+  }
+
   /** Reducér en fjendes abstrakte modstand ved forhandling. */
   persuade(e,u,amount,interactive=false){if(e.state!=='hostile')return false;
     if(this.mission.hostageScene){
@@ -362,8 +396,10 @@ export class MissionSimulation {
       }else if(o.type==='arrest'){
         if(resolved(t)){u.order=null;u.path=[]}
         else if(this.follow(u,t,1.15)){
-          if(t.state==='hostile'){if(this.mission.hostageScene){u.order=null;u.path=[];this.report('Arrest refused: suspect is still hostile.')}else if(this.time>=u.attackAt){this.persuade(t,u,u.officer.skill===1?52:34);u.attackAt=this.time+.95}}
-          else{t.state='arrested';t.path=[];this.fog.confirm('enemy',t);u.order=null;u.path=[];u.service.arrests++;this.award(u,'negotiation',25);this.report('Suspect '+t.id+' arrested.')}
+          if(t.state==='hostile'){
+            if(this.mission.hostageScene)this.forceBankArrest(t,u);
+            else if(this.time>=u.attackAt){this.persuade(t,u,u.officer.skill===1?52:34);u.attackAt=this.time+.95}
+          }else this.completeArrest(t,u);
         }
       }else if(o.type==='hostage-negotiation'){
         const guard=this.activeGuard(t);if(t.state!=='hostage'){u.order=null;u.path=[]}

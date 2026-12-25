@@ -1,6 +1,6 @@
 /** Fiktive, deterministiske dialogudfald. Ingen virkelige procedurer. */
 import { CAREER_POINTS } from './career.js';
-import { BANK_DEMANDS, officerLine, suspectLine } from './scenarios/bank-hostages/dialogue.js';
+import { BANK_DEMANDS, SUSPECT_LINES, officerLine, suspectLine } from './scenarios/bank-hostages/dialogue.js';
 
 export const BANK_BALANCE = Object.freeze({ meaningfulProgress: 35, failuresToCritical: 2 });
 
@@ -198,7 +198,11 @@ export function bankDialogueOffer(sim, contact) {
         const usedScores = new Set();
 
         const options = shuffle(sim, CHOICES.map(id => {
-            const voice = officerLine(id === 'terms' ? sim.bankDemand.answer : id, stage);
+            const lineId = id === 'terms' ? sim.bankDemand.answer : id;
+            // Brug en endnu usagt kontekstpassende replik, før en replik gentages.
+            const candidates = [...new Set([stage, 'follow', 'initial'])].map(s=>officerLine(lineId,s));
+            const usage = voice => history.findLastIndex(item=>item.officerVoice.text===voice.text);
+            const voice = candidates.sort((a,b)=>usage(a)-usage(b))[0];
             let points = choiceScore(sim, contact, id, history);
             while (usedScores.has(points)) points--;
             usedScores.add(points);
@@ -221,9 +225,17 @@ export function bankDialogueOffer(sim, contact) {
     return sim.dialogueOffers.get(key);
 }
 
+/** Vælg først ubrugte indtalinger, derefter den mindst nyligt brugte replik. */
+function variedReply(sim, contact, id) {
+    const alternatives = [id, id+'2'].filter(key=>SUSPECT_LINES[key]).map(suspectLine);
+    const history = contactHistory(sim,contact).flatMap(item=>item.replyVoices);
+    const lastUse = line => history.findLastIndex(item=>item.text===line.text);
+    return alternatives.sort((a,b)=>lastUse(a)-lastUse(b)||Number(!!b.audio)-Number(!!a.audio))[0];
+}
+
 /** Svar afhænger af spillerens konkrete valg og udviklingen i samtalen. */
 function pickReply(sim, contact, option, points, trustBefore, previous) {
-    if (contact.state === 'surrendered') return [suspectLine('surrender')];
+    if (contact.state === 'surrendered') return [variedReply(sim,contact,'surrender')];
 
     const held = sim.civilians.find(c => c.guardId === contact.id && sim.hostageStatus(c) === 'held');
     const good = points >= 10;
@@ -255,15 +267,15 @@ function pickReply(sim, contact, option, points, trustBefore, previous) {
                 reply = good ? 'timeYes' : 'timeNo';
                 break;
             case 'terms':
-                reply = good ? 'termsYes' : sim.bankDemand.reminder;
+                reply = good ? 'termsYes' : !previous ? sim.bankDemand.reminder : 'termsNo';
                 break;
             default:
                 reply = 'termsNo';
         }
     }
 
-    const voices = [suspectLine(reply)];
-    if (sim.negotiationState === 'critical') voices.push(suspectLine('warning'));
+    const voices = [variedReply(sim, contact, reply)];
+    if (sim.negotiationState === 'critical' && previous?.state !== 'critical') voices.push(variedReply(sim,contact,'warning'));
     return voices;
 }
 
