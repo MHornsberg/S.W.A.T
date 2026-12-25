@@ -1,4 +1,4 @@
-import {respondToDemand,evaluateCriticalThreat,refreshThreat} from './bank-negotiation.js';
+import {respondToDemand,evaluateCriticalThreat,refreshThreat,bankDialogueOffer,executeBankDialogue} from './bank-negotiation.js';
 import {doorById} from './doors.js';
 import {protectedContact} from './operations.js';
 /**
@@ -49,6 +49,24 @@ export class TurnMissionSimulation extends MissionSimulation {
     this.report('Round 1 · Plan your officers’ orders, then execute your turn.');
   }
 
+  /** Bankens talsperson kan kontaktes, selv om kortets kontakter er skjult. */
+  get bankDialogueContact() {
+    const contact = this.enemies[0];
+    return this.mission.hostageScene && contact?.state === 'hostile' ? contact : null;
+  }
+
+  /** Talspersonen kan kontaktes uden syn; øvrige mistænkte skal være synlige. */
+  dialogueContact(contactId=null) {
+    if(!this.mission.hostageScene) return null;
+    if(contactId===null) return this.bankDialogueContact;
+    const contact=this.enemies.find(e=>e.id===contactId && e.state==='hostile');
+    return contact && (contact===this.bankDialogueContact || this.visibleToSquad(contact)) ? contact : null;
+  }
+  getDialogueOffer(contactId=null) {
+    if(!this.planning) return null;
+    return bankDialogueOffer(this,this.dialogueContact(contactId));
+  }
+
   get planning(){return this.phase===PHASES.PLAN&&!this.result}
   get phaseDuration(){return this.phase===PHASES.PLAYER?TURN_RULES.playerSeconds:this.phase===PHASES.ENEMY?TURN_RULES.enemySeconds:0}
   get phaseRemaining(){return Math.max(0,this.phaseDuration-this.phaseElapsed)}
@@ -81,6 +99,19 @@ export class TurnMissionSimulation extends MissionSimulation {
       const d=doorById(this.layout,target?.id);if(!d||typeof target.open!=='boolean'||requireSight&&!d.cells.some(p=>this.fog.state(p.x,p.y)>0))return false;
       const a=this.doorApproach(u,d);if(!a)return false;doorPreview=a.path;
     }
+    if(type==='bank-dialogue') {
+      const contact=this.dialogueContact(target?.contactId??null);
+      const offer=bankDialogueOffer(this,contact);
+      if(!offer||!offer.options.some(item=>item.id===target?.optionId)) return false;
+      for(const [id,plan] of this.plans) {
+        if(id!==unitId && plan.type==='bank-dialogue') {
+          this.report('Bank dialogue is already assigned to another officer.');
+          return false;
+        }
+      }
+      target={contactId:contact.id,optionId:target.optionId};
+      requireSight=false;
+    }
     if(type==='respond'){
       if(!this.mission.hostageScene||this.negotiationState==='calm')return false;
       // Only one officer may plan a response in each round.
@@ -88,7 +119,7 @@ export class TurnMissionSimulation extends MissionSimulation {
         if(id!==unitId&&plan.type==='respond')return false;
       }
     }
-    if(!['move','cover','hold','engage','arrest','negotiate','rescue','door','respond'].includes(type))return false;
+    if(!['move','cover','hold','engage','arrest','negotiate','rescue','door','respond','bank-dialogue'].includes(type))return false;
     const preview=doorPreview??(['move','cover'].includes(type)?findPath({x:Math.floor(u.x),y:Math.floor(u.y)},target,this.layout):[]);
     this.plans.set(unitId,{type,target:typeof target==='object'&&target!==null?{...target}:target,requireSight,preview});
     this.report(u.officer.name+' · '+type+' order planned.');
@@ -118,11 +149,19 @@ export class TurnMissionSimulation extends MissionSimulation {
     if(!this.planning)return false;
     this.phase=PHASES.PLAYER;
     this.phaseElapsed=0;
+    // Dialogen afregnes én gang før støttehandlingerne i denne tur.
+    const caller=this.units.find(u=>u.hp>0 && this.plans.get(u.id)?.type==='bank-dialogue');
+    if(caller) {
+      const choice=this.plans.get(caller.id).target;
+      super.order(caller.id,'hold');
+      const contact=this.dialogueContact(choice.contactId);
+      if(contact) executeBankDialogue(this,contact,caller,choice.optionId);
+    }
     for(const u of this.units){
       if(u.hp<=0)continue;
       const p=this.plans.get(u.id);
       if(p?.type==='respond'){super.order(u.id,'hold');respondToDemand(this,u)}
-      else if(p)super.order(u.id,p.type,p.target,p.requireSight);
+      else if(p&&p.type!=='bank-dialogue')super.order(u.id,p.type,p.target,p.requireSight);
       const support=this.supportPlans.get(u.id);
       if(support==='skill')super.skill(u.id);
       else if(support==='kit')super.useKit(u.id);
@@ -137,7 +176,7 @@ export class TurnMissionSimulation extends MissionSimulation {
   orderLabel(unit) {
     const plan=this.plans.get(unit.id),support=this.supportPlans.get(unit.id);
     const active=plan?.type==='door'?(plan.target.open?'open door':'close door'):unit.order?.type==='door'&&!plan?(unit.order.open?'open door':'close door'):plan?.type||unit.order?.type||(unit.inCover?'cover':'hold');
-    return (plan?'Planned: ':this.planning?'Continue: ':'')+active+(support?' + '+support:'');
+    return (plan?'Planned: ':this.planning?'Continue: ':'')+(active==='bank-dialogue'?'bank dialogue':active)+(support?' + '+support:'');
   }
 
   controlStatus(){
@@ -181,6 +220,7 @@ export class TurnMissionSimulation extends MissionSimulation {
       if(this.controlRounds>=TURN_RULES.controlRounds){this.result='success';this.report('Control zone secured for three complete enemy turns.');return}
     }
     this.round++;
+    this.dialogueOffers?.clear();
     this.phase=PHASES.PLAN;
     this.phaseElapsed=0;
     this.events=[];

@@ -4409,3 +4409,29 @@ input:focus-visible {
 .response-button[hidden], .operation-opening button[hidden] {
     display: none;
 }
+
+/* Valgbaseret bankdialog. */
+.dialogue-bubble {
+    margin: 8px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #101d25;
+}
+
+.dialogue-bubble p {
+    margin: 4px 0 0;
+}
+
+.dialogue-options {
+    display: grid;
+    gap: 7px;
+    margin: 12px 0;
+}
+
+.dialogue-options button {
+    width: 100%;
+    min-height: 42px;
+    white-space: normal;
+    text-align: left;
+}

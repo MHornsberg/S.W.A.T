@@ -50,7 +50,7 @@ export class MissionSimulation {
     this.civilians=Array.from({length:this.mission.civilianCount},(_,i)=>({...center(this.layout.civilianCells[i]),origin:center(this.layout.civilianCells[i]),id:i+1,state:'hostage',path:[],rescuerId:null,waiting:false,regrouping:false,repathAt:0,guardId:null}));
     if(this.mission.goal==='hostage'){this.civilians.forEach((c,i)=>c.guardId=this.enemies[i%this.enemies.length].id)}
     else if(this.civilians.length&&(this.scenarioId==='harbor-rescue'||this.mission.level>=2)){const c=this.civilians[0],guard=[...this.enemies].sort((a,b)=>dist(c,a)-dist(c,b))[0];if(guard)c.guardId=guard.id}
-    if(this.mission.hostageScene)initBankNegotiation(this);
+    if(this.mission.hostageScene)initBankNegotiation(this,seed);
     this.fogEnabled=true;this.assisted=false;this.fog=new FogOfWar(this.layout);this.fog.update(this);
   }
   /** Registrér kun verificerede negative spiludfald, én gang per ID. */
@@ -248,13 +248,13 @@ export class MissionSimulation {
   /** Ændr en fjendes tilstand til overgivelse og registrér kontakt/erfaring. */
   surrender(e,u=null,source='combat'){if(e.state!=='hostile')return;e.state='surrendered';e.path=[];this.fog.confirm('enemy',e);if(u){if(source==='negotiation'){u.service.negotiations++;this.award(u,'negotiation',35);const hostages=this.civilians.filter(c=>c.guardId===e.id&&c.state==='hostage');if(hostages.length){u.service.hostageNegotiations+=hostages.length;this.award(u,'negotiation',25*hostages.length);this.report(u.officer.name+' negotiated release of '+hostages.length+' hostage(s).')}}else this.award(u,'combat',18)}this.report('Suspect '+e.id+' surrendered. Arrest required.');if(this.mission.hostageScene){refreshThreat(this);if(source==='negotiation')this.onDialogueSurrender?.(e)}}
   /** Reducér en fjendes abstrakte modstand ved forhandling. */
-  persuade(e,u,amount){if(e.state!=='hostile')return false;
+  persuade(e,u,amount,interactive=false){if(e.state!=='hostile')return false;
     if(this.mission.hostageScene){
       const window=this.round??Math.floor(this.time/2.5);
       if(e.lastDialogueWindow===window)return false;
       e.lastDialogueWindow=window;
       // Én begrænset dialoghandling i hver spilrunde. Specialisten har en bonus.
-      amount=Math.min(amount,u.officer.skill===1?38:26);
+      amount=Math.min(amount,interactive?(u.officer.skill===1?44:40):(u.officer.skill===1?38:26));
     }
     const before=e.resolve;e.resolve=Math.max(0,e.resolve-Math.round(amount*(1+u.modifiers.negotiationBonus)));this.award(u,'negotiation',Math.max(1,(before-e.resolve)/5));u.lastActionAt=this.time;if(e.resolve<=0)this.surrender(e,u,'negotiation');
     if(this.mission.hostageScene)handleDialogueResult(this,e,before-e.resolve,'dialogue-'+e.id+'-'+e.lastDialogueWindow);

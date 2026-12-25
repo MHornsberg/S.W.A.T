@@ -185,7 +185,20 @@ export class MissionScene extends Phaser.Scene {
   /** Skift den valgte handlingsknap. */
   setMode(mode){if(this.paused||this.finished)return;this.mode=mode;this.controller.updateMission(this)}
   /** Planlægger spillerens ordre. Selve udførelsen håndteres i turns.js. */
-  command(type,target){if(this.openingActive||this.paused||this.finished||!this.sim.planning)return;const accepted=this.group?this.sim.groupOrder(type,target,true):this.sim.order(this.activeUnit.id,type,target,true);this.feedback=accepted?'':this.sim.log[0];this.feedbackUntil=Date.now()+5500;this.controller.updateMission(this)}
+  command(type,target){if(this.openingActive||this.paused||this.finished||!this.sim.planning)return;
+    if(this.mission.hostageScene&&type==='negotiate') {
+      this.controller.openBankDialogue(this,target);return;
+    }
+    if(this.mission.hostageScene&&type==='rescue') {
+      const civilian=this.civilians.find(c=>c.id===target);
+      const guard=civilian&&this.sim.activeGuard(civilian);
+      if(guard) {
+        if(this.sim.dialogueContact(guard.id))this.controller.openBankDialogue(this,guard.id);
+        else {this.feedback='Locate the guard or negotiate with the bank first.';this.feedbackUntil=Date.now()+5500;this.controller.updateMission(this)}
+        return;
+      }
+    }
+    const accepted=this.group?this.sim.groupOrder(type,target,true):this.sim.order(this.activeUnit.id,type,target,true);this.feedback=accepted?'':this.sim.log[0];this.feedbackUntil=Date.now()+5500;this.controller.updateMission(this)}
   /** Klik på døren planlægger en individuel ordre – ingen dublering af gruppens handling. */
   targetDoor(id){
     if(this.openingActive||this.paused||this.finished||!this.sim.planning)return false;
@@ -197,7 +210,14 @@ export class MissionScene extends Phaser.Scene {
     this.group=false;const ok=this.sim.order(this.activeUnit.id,'door',{id,open:desired},true);this.controller.updateMission(this);return ok;
   }
   /** Bekræft de planlagte ordrer og start turen. */
-  executeTurn(){if(this.openingActive||this.paused||this.finished)return;if(this.sim.commitTurn()){this.feedback='';this.controller.toggleMissionMenu(false);this.controller.updateMission(this)}}
+  executeTurn(){
+    if(this.openingActive||this.paused||this.finished)return;
+    const before=this.sim.dialogueHistory?.length||0;
+    if(this.sim.commitTurn()){
+      this.feedback='';this.controller.toggleMissionMenu(false);this.controller.updateMission(this);
+      if((this.sim.dialogueHistory?.length||0)>before)this.controller.presentBankDialogue(this,this.sim.dialogueHistory.at(-1));
+    }
+  }
   /** Oversæt valg af kontakt til en passende ordre. */
   target(kind,id){
     if(kind==='enemy'){const e=this.enemies.find(e=>e.id===id);if(!e||!this.sim.visibleToSquad(e))return;const type=this.mission.hostageScene&&e.state==='hostile'&&this.mode==='auto'?'negotiate':e.state==='surrendered'||this.mode==='arrest'||(this.mode==='auto'&&(this.mission.priorityId===e.id||protectedContact(this.sim,e)))?'arrest':this.mode==='negotiate'?'negotiate':'engage';this.command(type,id)}

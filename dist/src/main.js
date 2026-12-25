@@ -21,7 +21,7 @@ const $=s=>document.querySelector(s);
 const htmlText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mark='<span class="mark" aria-hidden="true">TC</span>';
 const top=(right='')=>'<header class="topbar"><div class="brand">'+mark+'TACTICAL COMMAND</div><div class="top-actions">'+right+'</div></header>';
-const bottom='<footer class="bottomline"><span>Morten Hornsberg</span><span>BUILD 0.21.0</span></footer>';
+const bottom='<footer class="bottomline"><span>Morten Hornsberg</span><span>BUILD 0.21.1</span></footer>';
 /** Hovedklasse, der forbinder DOM, Phaser, kampagnesave og missioner. */
 class GameController {
   /** Indlæs settings/save, opret Phaser og vis intro. */
@@ -112,6 +112,7 @@ class GameController {
     this.careerSaved=this.career.save();this.interruptedResult=null;start(attempt);
   }
   openMission(data){
+    this.audio.stopSpeech();
     this.screen='mission';this.root.innerHTML='';this.game.scene.stop('Intro');if(this.activeScene)this.game.scene.stop('Mission');this.game.scene.start('Mission',data);
   }
   startCareerAttempt(scene){
@@ -143,10 +144,10 @@ class GameController {
     const settings=this.settings;
     const toggle=(key,label,detail='')=>'<label class="setting setting-option"><span>'+label+(detail?'<small>'+detail+'</small>':'')+'</span><input type="checkbox" data-setting="'+key+'" '+(settings[key]?'checked':'')+'></label>';
     const choice=(key,label,options)=>'<label class="setting setting-option"><span>'+label+'</span><select data-setting="'+key+'" class="difficulty-select">'+options.map(([value,name])=>'<option value="'+value+'" '+(String(settings[key])===String(value)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>';
-    this.modal('<h2>Settings</h2><h3 class="settings-section">Audio</h3>'+toggle('muted','Mute all sound')+'<label class="setting setting-option"><span>Sound volume <b id="volume-value">'+settings.volume+'%</b></span><input type="range" min="0" max="100" value="'+settings.volume+'" data-setting="volume"></label><h3 class="settings-section">Gameplay</h3>'+toggle('fog','Fog of war','When off, the whole map and contacts are visible. Enemy eyesight still applies.')+choice('turnSpeed','Turn playback speed',[[.75,'0.75× (slow)'],[1,'1× (normal)'],[1.25,'1.25×'],[1.5,'1.5× (fast)']])+choice('difficulty','Campaign difficulty',Object.entries(DIFFICULTIES).map(([k,v])=>[k,v.label]))+choice('scenarioDifficulty','Scenario difficulty',Object.entries(DIFFICULTIES).map(([k,v])=>[k,v.label]))+'<h3 class="settings-section">Display & controls</h3>'+toggle('vision','Enemy eyesight overlay')+toggle('labels','Character names & status')+toggle('healthBars','HP and stamina bars')+toggle('effects','Combat visual effects')+toggle('motion','Decorative animations')+toggle('autoFocus','Center camera when selecting an officer')+choice('cameraZoom','Starting camera zoom',[[.8,'80%'],[1,'100%'],[1.2,'120%'],[1.4,'140%'],[1.6,'160%']])+'<p class="muted">Settings are saved locally. Scenario play with fog disabled does not set standard records. Difficulty applies from the next mission.</p><button class="ghost" id="reset-settings">Restore defaults</button><button class="primary" id="settings-done">Done</button>');
+    this.modal('<h2>Settings</h2><h3 class="settings-section">Audio</h3>'+toggle('muted','Mute all sound')+toggle('speech','Negotiation voices')+'<label class="setting setting-option"><span>Sound volume <b id="volume-value">'+settings.volume+'%</b></span><input type="range" min="0" max="100" value="'+settings.volume+'" data-setting="volume"></label><h3 class="settings-section">Gameplay</h3>'+toggle('fog','Fog of war','When off, the whole map and contacts are visible. Enemy eyesight still applies.')+choice('turnSpeed','Turn playback speed',[[.75,'0.75× (slow)'],[1,'1× (normal)'],[1.25,'1.25×'],[1.5,'1.5× (fast)']])+choice('difficulty','Campaign difficulty',Object.entries(DIFFICULTIES).map(([k,v])=>[k,v.label]))+choice('scenarioDifficulty','Scenario difficulty',Object.entries(DIFFICULTIES).map(([k,v])=>[k,v.label]))+'<h3 class="settings-section">Display & controls</h3>'+toggle('vision','Enemy eyesight overlay')+toggle('labels','Character names & status')+toggle('healthBars','HP and stamina bars')+toggle('effects','Combat visual effects')+toggle('motion','Decorative animations')+toggle('autoFocus','Center camera when selecting an officer')+choice('cameraZoom','Starting camera zoom',[[.8,'80%'],[1,'100%'],[1.2,'120%'],[1.4,'140%'],[1.6,'160%']])+'<p class="muted">Settings are saved locally. Scenario play with fog disabled does not set standard records. Difficulty applies from the next mission.</p><button class="ghost" id="reset-settings">Restore defaults</button><button class="primary" id="settings-done">Done</button>');
     document.querySelectorAll('[data-setting]').forEach(input=>{
       const key=input.dataset.setting;
-      const apply=()=>{settings[key]=input.type==='checkbox'?input.checked:typeof DEFAULT_SETTINGS[key]==='number'?Number(input.value):input.value;if(key==='volume')$('#volume-value').textContent=settings.volume+'%';SaveManager.saveSettings(settings);scene?.applySettings(key)};
+      const apply=()=>{settings[key]=input.type==='checkbox'?input.checked:typeof DEFAULT_SETTINGS[key]==='number'?Number(input.value):input.value;if(key==='volume')$('#volume-value').textContent=settings.volume+'%';if(settings.muted||!settings.speech||!settings.volume)this.audio.stopSpeech();SaveManager.saveSettings(settings);scene?.applySettings(key)};
       input.addEventListener(input.type==='range'?'input':'change',apply);
     });
     this.bind('settings-done',()=>{if(scene)this.pauseMission(scene);else this.closeModal()});
@@ -253,7 +254,17 @@ class GameController {
       '<section class="panel target-panel" id="target-panel" data-menu-panel="contacts" hidden><h3>CONTACTS</h3><div class="contact-list">'+sim.enemies.map(e=>'<button class="contact enemy-contact state-unknown" disabled data-enemy="'+e.id+'"><span>'+(scene.mission.priorityId===e.id?'Priority S'+e.id:'Suspect '+e.id)+'</span><small class="contact-state" id="enemy-state-'+e.id+'">Not located</small></button>').join('')+sim.civilians.map(c=>'<button class="contact civilian-contact state-unknown" disabled data-civilian="'+c.id+'"><span>Civilian '+c.id+'</span><small class="contact-state" id="civilian-state-'+c.id+'">Not located</small></button>').join('')+'</div></section>'+
       '</div><div class="drawer-tools"><button class="ghost" id="vision-toggle" title="Toggle eye sight overlay" aria-pressed="true">Sight (V)</button><button class="ghost" id="pause">Pause</button></div></aside>'+
       '<div class="compact-bottom">'+(scene.mission.hostageScene?'<button class="hostage-ledger" id="hostage-ledger" title="Open hostage register"><b id="hostage-total">15 HOSTAGES</b><span id="hostage-counts"></span><span id="hostage-slots"></span></button><button class="ghost response-button" id="respond-demand" hidden>Respond to demand</button>':'')+'<div class="field-navigation"><span id="field-location">'+htmlText(scene.sim.layout.name||scene.mission.district)+'</span><button class="ghost" id="field-team" title="Focus selected officer (R)">Team</button><button class="ghost" id="field-scene" title="Focus operation location (I)">Scene</button><button class="ghost" id="field-door" title="Select door (D)">Doors</button><button class="ghost zoom-field" id="field-minus" aria-label="Zoom out">−</button><button class="ghost zoom-field" id="field-plus" aria-label="Zoom in">+</button></div><button class="compact-alert" id="event-alert" hidden title="View current mission event"></button><div class="mini-unit-bar"><button class="ghost unit-step" id="prev-unit" aria-label="Previous officer">‹</button><button class="mini-unit" id="mini-unit" title="Open squad overview"><b id="mini-name"></b><span id="mini-stats"></span><span id="mini-order"></span></button><button class="ghost unit-step" id="next-unit" aria-label="Next officer">›</button><button class="ghost mini-orders" id="quick-orders">Orders</button></div></div></div>';
-    if(scene.mission.hostageScene)this.bind('hostage-ledger',()=>{this.toggleMissionMenu(true,'contacts')});
+    if(scene.mission.hostageScene) {
+      this.bind('hostage-ledger',()=>this.toggleMissionMenu(true,'contacts'));
+      $('#negotiate').textContent='Negotiate (visible suspect)';
+      $('#negotiate').insertAdjacentHTML('afterend',
+        '<button class="ghost cmd" id="bank-dialogue-order">Negotiate with bank</button>');
+      $('#respond-demand').insertAdjacentHTML('beforebegin',
+        '<button class="ghost response-button" id="bank-dialogue">Negotiate with bank</button>');
+      const planDialogue=()=>this.openBankDialogue(scene);
+      this.bind('bank-dialogue',planDialogue);
+      this.bind('bank-dialogue-order',planDialogue);
+    }
     this.bind('field-door',()=>scene.setMode(scene.mode==='door'?'auto':'door'));this.bind('field-team',()=>scene.focusUnit());this.bind('field-scene',()=>scene.focusIncident());this.bind('field-minus',()=>scene.zoomBy(-.15));this.bind('field-plus',()=>scene.zoomBy(.15));
     this.bind('respond-demand',()=>{
       if(scene.openingActive||scene.paused||scene.finished||!scene.activeUnit)return;
@@ -284,6 +295,59 @@ class GameController {
     document.querySelectorAll('[data-civilian]').forEach(b=>b.onclick=()=>{scene.target('civilian',Number(b.dataset.civilian));this.toggleMissionMenu(false)});
     this.updateMission(scene)
   }
+  /** Fem valgmuligheder; point og udfald vises først efter Execute Turn. */
+  openBankDialogue(scene, contactId=null) {
+    if(scene.openingActive||scene.paused||scene.finished||!scene.activeUnit||scene.activeUnit.hp<=0) return;
+    const sim=scene.sim, officer=scene.activeUnit, offer=sim.getDialogueOffer(contactId);
+    if(!offer) return;
+    if([...sim.plans].some(([id,plan])=>id!==officer.id&&plan.type==='bank-dialogue')) {
+      scene.feedback='Dialogue already assigned to another officer.';
+      scene.feedbackUntil=Date.now()+5500;
+      this.updateMission(scene);
+      return;
+    }
+    scene.group=false;
+    scene.paused=true;
+    this.toggleMissionMenu(false);
+    this.updateMission(scene);
+    this.modal('<div class="kicker">NEGOTIATION · ROUND '+sim.round+'</div>'+ 
+      '<h2>Choose your response</h2><p>'+htmlText(officer.officer.name)+' · Dialogue score '+sim.dialogueScore+'</p>'+ 
+      '<div class="dialogue-bubble"><strong>Bank suspect</strong><p>'+htmlText(offer.prompt)+'</p></div>'+ 
+      '<div class="dialogue-options">'+offer.options.map((option,i)=>
+        '<button class="ghost" id="dialogue-option-'+i+'">'+htmlText(option.text)+'</button>').join('')+'</div>'+ 
+      '<button class="ghost" id="replay-dialogue">Play voice</button><button class="ghost" id="cancel-dialogue">Cancel</button>');
+    const speak=()=>this.audio.speakDialogue([{speaker:'suspect',text:offer.prompt}]);
+    speak();
+    this.bind('replay-dialogue',speak);
+    this.bind('cancel-dialogue',()=>{this.audio.stopSpeech();scene.paused=false;this.closeModal();this.updateMission(scene)});
+    offer.options.forEach((option,i)=>this.bind('dialogue-option-'+i,()=>{
+      if(!sim.order(officer.id,'bank-dialogue',{contactId:offer.contactId,optionId:option.id})) return;
+      this.audio.stopSpeech();scene.paused=false;this.closeModal();this.updateMission(scene);
+    }));
+  }
+
+  /** Vis den afregnede samtale og stop turen, indtil spilleren er klar. */
+  presentBankDialogue(scene, exchange) {
+    scene.paused=true;
+    const sign=exchange.points>0?'+':'';
+    this.updateMission(scene);
+    this.modal('<div class="kicker">NEGOTIATION · ROUND '+exchange.round+'</div><h2>Bank response</h2>'+ 
+      '<div class="dialogue-bubble"><strong>'+htmlText(exchange.officer)+'</strong><p>'+htmlText(exchange.line)+'</p></div>'+ 
+      '<div class="dialogue-bubble"><strong>Bank suspect</strong><p>'+htmlText(exchange.reply)+'</p></div>'+ 
+      '<p><b>Dialogue points: '+sign+exchange.points+' · Total: '+exchange.total+'</b></p>'+ 
+      '<p>Resolve: '+exchange.resolve+'/'+exchange.maxResolve+' · '+htmlText(exchange.state.toUpperCase())+'</p>'+ 
+      '<button class="ghost" id="replay-dialogue">Replay dialogue</button>'+ 
+      '<button class="primary" id="continue-dialogue-turn">Continue turn</button>');
+    const speak=()=>this.audio.speakDialogue([
+      {speaker:'officer',text:exchange.line},{speaker:'suspect',text:exchange.reply}
+    ]);
+    speak();
+    this.bind('replay-dialogue',speak);
+    this.bind('continue-dialogue-turn',()=>{
+      this.audio.stopSpeech();scene.paused=false;this.closeModal();this.updateMission(scene);
+    });
+  }
+
   /** Åbn/luk kompakt missionsmenu. Skjult er standard; spillet fortsætter uændret. */
   toggleMissionMenu(open,tab){
     const menu=$('#mission-menu'),button=$('#mission-menu-toggle');
@@ -343,6 +407,18 @@ class GameController {
       const known=states.filter(x=>x.visible||x.known).length;
       $('#hostage-total').textContent=sim.civilians.length+' HOSTAGES';
       $('#hostage-counts').textContent=s.safe+' safe · '+known+' located · '+sim.negotiationState.toUpperCase()+(s.lost?' · '+s.lost+' LOST':'');
+      const dialogue=sim.bankDialogueContact;
+      const assignedDialogue=[...sim.plans].find(([,plan])=>plan.type==='bank-dialogue');
+      const ownDialogue=assignedDialogue?.[0]===u?.id;
+      for(const id of ['bank-dialogue','bank-dialogue-order']) {
+        const button=$('#'+id);
+        if(!button) continue;
+        button.disabled=!planning||scene.openingActive||scene.paused||scene.finished||!u||u.hp<=0||!dialogue||!!assignedDialogue;
+        button.textContent=!dialogue?'Bank contact resolved':ownDialogue?'Dialogue planned':assignedDialogue?'Dialogue assigned':'Negotiate with bank';
+        button.title=dialogue
+          ? 'Choose one of five lines for the bank spokesperson, then execute the turn.'
+          : 'Negotiate with visible suspects individually using Orders.';
+      }
       const response=$('#respond-demand');
       if(response){
         const assigned=[...sim.plans].find(([,plan])=>plan.type==='respond');
@@ -393,7 +469,7 @@ class GameController {
     $('#mini-order').textContent=scene.feedback&&Date.now()<scene.feedbackUntil?scene.feedback:sim.orderLabel(u)+' · '+(scene.mode==='auto'?'Move / auto':scene.mode);
     $('#prev-unit').disabled=$('#next-unit').disabled=s.officers<2;
     for(const mode of ['auto','engage','negotiate','arrest','door']){$('#'+mode).classList.toggle('active-command',scene.mode===mode);$('#'+mode).setAttribute('aria-pressed',String(scene.mode===mode))}
-    const instruction=scene.mode==='door'?'Tap a door to plan opening or closing it.':scene.mode==='cover'?'Choose highlighted cover beside a physical object.':scene.mode==='negotiate'?'Select a hostile suspect to negotiate from a distance.':scene.mode==='arrest'?'Select a suspect to demand surrender and arrest.':scene.mode==='engage'?'Select a hostile suspect to engage.':'Tap terrain to move. Drag to pan; use Map to explore.';
+    const instruction=scene.mode==='door'?'Tap a door to plan opening or closing it.':scene.mode==='cover'?'Choose highlighted cover beside a physical object.':scene.mode==='negotiate'?(scene.mission.hostageScene?'Select a visible hostile suspect, or use Negotiate with bank for the spokesperson.':'Select a hostile suspect to negotiate from a distance.'):scene.mode==='arrest'?'Select a suspect to demand surrender and arrest.':scene.mode==='engage'?'Select a hostile suspect to engage.':'Tap terrain to move. Drag to pan; use Map to explore.';
     $('#group').classList.toggle('active-command',scene.group);$('#group').setAttribute('aria-pressed',String(scene.group));$('#instruction').textContent=(!planning?'Orders locked · '+(sim.phase==='player'?'Player acting':'Enemy acting')+' · ':'')+(scene.group?'All units':u.officer.name+' · '+(u.detected?'DETECTED':u.inCover?'IN COVER · HIDDEN':'HIDDEN'))+' · '+instruction;$('#cover').classList.toggle('active-command',scene.mode==='cover'||u.inCover);$('#sprint').disabled=!planning||!scene.group&&sim.escortedBy(u).length>0;$('#sprint').title=$('#sprint').disabled?'Escort pace: civilian follows selected officer':'Toggle sprint';$('#sprint').classList.toggle('active-command',u.sprint);$('#sprint').setAttribute('aria-pressed',String(u.sprint));$('#live-loadout').textContent=u.officer.gear.weapon.name+' · '+u.modifiers.weaponDamage+' HP/hit · '+Math.round(sim.effectiveAccuracy(u)*100)+'% ACC · '+Math.floor(u.stamina)+'/'+u.maxStamina+' STA · +'+experienceTotal(u.earnedXP)+' XP';$('#kit').hidden=!u.modifiers.medkit;$('#kit').disabled=!planning||u.kitUsed||u.hp>=u.maxHp||u.hp<=0;$('#kit').textContent=u.kitUsed?'Kit used':sim.supportPlans.get(u.id)==='kit'?'Kit queued · cancel':'Queue medical kit';
     const cooldown=Math.max(0,Math.ceil(u.skillAt-sim.time));$('#skill').textContent=u.officer.specialization.ability+(sim.supportPlans.get(u.id)==='skill'?' · queued':cooldown?' ('+cooldown+'s)':'');$('#skill').title=u.officer.specialization.description;$('#skill').disabled=!planning||!!cooldown||u.hp<=0||scene.finished;
     $('#radio-log').textContent=sim.log[0]||'';
