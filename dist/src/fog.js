@@ -6,9 +6,9 @@ import {isWalkable,sectorFor} from './world.js';
 /** De tre tilstande: ukendt, udforsket og aktuelt synligt. */
 export const FOG={UNKNOWN:0,EXPLORED:1,VISIBLE:2};
 /** Visningstekster for fjenders og civiles tilstande. */
-export const CONTACT_LABELS={hostile:'Hostile',surrendered:'Surrendered',arrested:'Arrested',down:'Neutralized',hostage:'Hostage',evacuating:'Evacuating',safe:'Safe'};
+export const CONTACT_LABELS={hostile:'Hostile',surrendered:'Surrendered',arrested:'Arrested',down:'Neutralized',hostage:'Hostage',evacuating:'Evacuating',safe:'Safe',lost:'Lost'};
 /** Undersøg om en kontakt er endeligt håndteret. */
-export const isResolvedContact=(state)=>['arrested','down','safe'].includes(state);
+export const isResolvedContact=(state)=>['arrested','down','safe','lost'].includes(state);
 // Public HUD presentation only uses visible or confirmed information.
 /** Returnér kun de oplysninger om en kontakt, som spilleren har opdaget. */
 export function contactStatus(sim,kind,entity){

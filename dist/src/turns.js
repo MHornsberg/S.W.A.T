@@ -1,3 +1,4 @@
+import {respondToDemand,evaluateCriticalThreat,refreshThreat} from './bank-negotiation.js';
 import {doorById} from './doors.js';
 import {protectedContact} from './operations.js';
 /**
@@ -39,6 +40,12 @@ export class TurnMissionSimulation extends MissionSimulation {
     this.eventTriggered=false;
     this.eventNotice={title:'Mission briefing',detail:this.mission.lead+' '+this.script.hint,round:0};
     this.eventHistory=[];
+    if(this.mission.hostageScene)this.onDialogueSurrender=()=>{
+      if(this.eventTriggered||this.result)return;
+      this.eventTriggered=true;
+      this.eventNotice={title:'Hostage release',detail:applyMissionEvent(this,this.script),round:this.round};
+      this.eventHistory.push({...this.eventNotice});this.report(this.eventNotice.detail);
+    };
     this.report('Round 1 · Plan your officers’ orders, then execute your turn.');
   }
 
@@ -74,7 +81,14 @@ export class TurnMissionSimulation extends MissionSimulation {
       const d=doorById(this.layout,target?.id);if(!d||typeof target.open!=='boolean'||requireSight&&!d.cells.some(p=>this.fog.state(p.x,p.y)>0))return false;
       const a=this.doorApproach(u,d);if(!a)return false;doorPreview=a.path;
     }
-    if(!['move','cover','hold','engage','arrest','negotiate','rescue','door'].includes(type))return false;
+    if(type==='respond'){
+      if(!this.mission.hostageScene||this.negotiationState==='calm')return false;
+      // Only one officer may plan a response in each round.
+      for(const [id,plan] of this.plans){
+        if(id!==unitId&&plan.type==='respond')return false;
+      }
+    }
+    if(!['move','cover','hold','engage','arrest','negotiate','rescue','door','respond'].includes(type))return false;
     const preview=doorPreview??(['move','cover'].includes(type)?findPath({x:Math.floor(u.x),y:Math.floor(u.y)},target,this.layout):[]);
     this.plans.set(unitId,{type,target:typeof target==='object'&&target!==null?{...target}:target,requireSight,preview});
     this.report(u.officer.name+' · '+type+' order planned.');
@@ -107,7 +121,8 @@ export class TurnMissionSimulation extends MissionSimulation {
     for(const u of this.units){
       if(u.hp<=0)continue;
       const p=this.plans.get(u.id);
-      if(p)super.order(u.id,p.type,p.target,p.requireSight);
+      if(p?.type==='respond'){super.order(u.id,'hold');respondToDemand(this,u)}
+      else if(p)super.order(u.id,p.type,p.target,p.requireSight);
       const support=this.supportPlans.get(u.id);
       if(support==='skill')super.skill(u.id);
       else if(support==='kit')super.useKit(u.id);
@@ -144,6 +159,7 @@ export class TurnMissionSimulation extends MissionSimulation {
 
   /** Basismål bevares, men Square Control afregnes i runder i stedet for sekunder. */
   evaluate(dt){
+    if(this.result)return;
     if(this.mission.goal!=='control'){super.evaluate(dt);return}
     if(this.stats.officers===0){this.result='failure';this.failureReason='All officers incapacitated.';this.report(this.failureReason);return}
     this.controlStatus();
@@ -158,6 +174,7 @@ export class TurnMissionSimulation extends MissionSimulation {
   }
 
   startNextRound(){
+    if(this.result||evaluateCriticalThreat(this))return;
     if(this.mission.goal==='control'&&this.controlRoundValid&&this.controlState==='holding'){
       this.controlRounds++;
       this.controlTime=this.controlRounds;
@@ -171,7 +188,7 @@ export class TurnMissionSimulation extends MissionSimulation {
       this.eventNotice={title:this.layout.terrain==='woodland'?'Fog lifted':'Power restored',detail:'Normal visibility restored.',round:this.round};
       this.eventHistory.push({...this.eventNotice});
       this.report(this.eventNotice.detail);
-    }else if(!this.eventTriggered&&this.round>=this.script.round){
+    }else if(!this.eventTriggered&&!this.mission.hostageScene&&this.round>=this.script.round){
       this.eventTriggered=true;
       this.eventNotice={title:this.script.title,detail:eventContext(this.mission.id)+' '+applyMissionEvent(this,this.script),round:this.round};
       const changed=reactToStoryEvent(this,this.script);

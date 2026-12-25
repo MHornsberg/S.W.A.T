@@ -1,3 +1,5 @@
+import {CAREER_POINTS} from './career.js';
+import {initBankNegotiation,handleDialogueResult,refreshThreat} from './bank-negotiation.js';
 /** SPILLOGIK OG SIMULATION: friendly officers, fjender, civile og deres tilstande. Ingen HTML eller Phaser. */
 // Renderer-independent fictional arcade simulation. All values are game balance,
  // not real-world weapon specifications or police procedures.
@@ -23,7 +25,7 @@ export class MissionSimulation {
   /** Opret mission, venlige betjente, fjender, civile, fog og starttilstande fra kampagne eller scenarie. */
   constructor(campaign,difficulty='normal',scenarioId=null,seed=null){
     this.mission=scenarioFor(scenarioId,difficulty)||missionFor(campaign.level,difficulty,campaign.storyHistory);this.scenarioId=scenarioId&&scenarioFor(scenarioId,difficulty)?scenarioId:null;this.controlTime=0;this.controlState='unoccupied';this.failureReason='';this.layout=layoutForMission(this.mission);this.time=0;this.result=null;this.randomState=(seed??(12481+this.mission.level*173+this.mission.enemyCount*93))>>>0;this.lastRecon=-1;this.lastFog=-1;
-    this.events=[];this.log=[this.mission.lead||'Operation started. Select an officer and issue orders.'];
+    this.consequences=[];this.consequenceIds=new Set();this.onConsequence=null;this.events=[];this.log=[this.mission.lead||'Operation started. Select an officer and issue orders.'];
     const spawn=this.layout.spawn;
     const available=[...(this.layout.formation||[])];
     if(!available.length)for(let x=0;x<this.layout.size;x++)for(let y=0;y<this.layout.size;y++)if(isWalkable(x,y,this.layout)&&Math.hypot(x-spawn.x,y-spawn.y)<3.3)available.push({x,y});
@@ -48,7 +50,20 @@ export class MissionSimulation {
     this.civilians=Array.from({length:this.mission.civilianCount},(_,i)=>({...center(this.layout.civilianCells[i]),origin:center(this.layout.civilianCells[i]),id:i+1,state:'hostage',path:[],rescuerId:null,waiting:false,regrouping:false,repathAt:0,guardId:null}));
     if(this.mission.goal==='hostage'){this.civilians.forEach((c,i)=>c.guardId=this.enemies[i%this.enemies.length].id)}
     else if(this.civilians.length&&(this.scenarioId==='harbor-rescue'||this.mission.level>=2)){const c=this.civilians[0],guard=[...this.enemies].sort((a,b)=>dist(c,a)-dist(c,b))[0];if(guard)c.guardId=guard.id}
+    if(this.mission.hostageScene)initBankNegotiation(this);
     this.fogEnabled=true;this.assisted=false;this.fog=new FogOfWar(this.layout);this.fog.update(this);
+  }
+  /** Registrér kun verificerede negative spiludfald, én gang per ID. */
+  recordConsequence(id,reason,amount){
+    if(this.result||this.consequenceIds.has(id))return false;
+    this.consequenceIds.add(id);
+    const entry={id,reason,amount};this.consequences.push(entry);this.onConsequence?.(entry);return true;
+  }
+  loseCivilian(c,reason='Civilian lost.'){
+    if(this.result||!c||!this.civilians.includes(c)||!['hostage','evacuating'].includes(c.state))return false;
+    c.state='lost';c.atRisk=false;c.waiting=false;c.rescuerId=null;c.path=[];if(this.visibleToSquad(c))this.fog.confirm('civilian',c);
+    this.recordConsequence('civilian-lost-'+c.id,reason,CAREER_POINTS.lost);
+    this.failureReason=reason;this.result='failure';this.report(reason);return true;
   }
   /** Skriv en besked i den korte missionslog. */
   report(msg){this.log.unshift(msg);this.log.length=Math.min(5,this.log.length)}
@@ -162,6 +177,7 @@ export class MissionSimulation {
   /** Bank: gidsler bliver på gulvet, indtil deres tilknyttede kontakt er afklaret.
    * Tilstanden udledes af simulationen og ændrer ikke fog eller turregler. */
   hostageStatus(c){
+    if(c.state==='lost')return 'lost';
     if(c.state==='safe')return 'safe';
     if(c.state==='evacuating')return c.waiting?'waiting':'escorted';
     return this.activeGuard(c)?'held':'released';
@@ -230,7 +246,7 @@ export class MissionSimulation {
     return true
   }
   /** Ændr en fjendes tilstand til overgivelse og registrér kontakt/erfaring. */
-  surrender(e,u=null,source='combat'){if(e.state!=='hostile')return;e.state='surrendered';e.path=[];this.fog.confirm('enemy',e);if(u){if(source==='negotiation'){u.service.negotiations++;this.award(u,'negotiation',35);const hostages=this.civilians.filter(c=>c.guardId===e.id&&c.state==='hostage');if(hostages.length){u.service.hostageNegotiations+=hostages.length;this.award(u,'negotiation',25*hostages.length);this.report(u.officer.name+' negotiated release of '+hostages.length+' hostage(s).')}}else this.award(u,'combat',18)}this.report('Suspect '+e.id+' surrendered. Arrest required.')}
+  surrender(e,u=null,source='combat'){if(e.state!=='hostile')return;e.state='surrendered';e.path=[];this.fog.confirm('enemy',e);if(u){if(source==='negotiation'){u.service.negotiations++;this.award(u,'negotiation',35);const hostages=this.civilians.filter(c=>c.guardId===e.id&&c.state==='hostage');if(hostages.length){u.service.hostageNegotiations+=hostages.length;this.award(u,'negotiation',25*hostages.length);this.report(u.officer.name+' negotiated release of '+hostages.length+' hostage(s).')}}else this.award(u,'combat',18)}this.report('Suspect '+e.id+' surrendered. Arrest required.');if(this.mission.hostageScene){refreshThreat(this);if(source==='negotiation')this.onDialogueSurrender?.(e)}}
   /** Reducér en fjendes abstrakte modstand ved forhandling. */
   persuade(e,u,amount){if(e.state!=='hostile')return false;
     if(this.mission.hostageScene){
@@ -241,6 +257,7 @@ export class MissionSimulation {
       amount=Math.min(amount,u.officer.skill===1?38:26);
     }
     const before=e.resolve;e.resolve=Math.max(0,e.resolve-Math.round(amount*(1+u.modifiers.negotiationBonus)));this.award(u,'negotiation',Math.max(1,(before-e.resolve)/5));u.lastActionAt=this.time;if(e.resolve<=0)this.surrender(e,u,'negotiation');
+    if(this.mission.hostageScene)handleDialogueResult(this,e,before-e.resolve,'dialogue-'+e.id+'-'+e.lastDialogueWindow);
     if(this.mission.hostageScene&&e.state==='hostile')this.report('Suspect '+e.id+' refuses surrender · resolve '+e.resolve+'/'+e.maxResolve+'.');
     return true}
   /** Aktivér betjentens specialevne med cooldown. */
@@ -284,6 +301,7 @@ export class MissionSimulation {
     this.shot(e,u,true);
     const raw=(7+Math.min(8,this.mission.level*.8))*this.mission.difficulty.damage*u.modifiers.damage*(u.inCover?.50:1);
     const shielded=u.shieldUntil>this.time,damage=raw*(shielded?.35:1);u.damageTaken=(u.damageTaken||0)+Math.min(u.hp,damage);u.hp=Math.max(0,u.hp-damage);
+    if(u.hp<=u.maxHp*.25&&u.damageTaken>0)this.recordConsequence('officer-risk-'+u.id,'Officer '+u.officer.name+' placed at critical risk',CAREER_POINTS.risk);
     if(shielded)this.award(this.units.find(a=>a.id===u.shieldBy),'support',Math.max(1,(raw-damage)/2));
     e.attackAt=this.time+1.25/this.mission.difficulty.speed;
     if(u.hp===0){u.path=[];u.order=null;u.state='down';u.sprint=false;this.report('Officer '+u.officer.name+' is incapacitated.')}
@@ -383,6 +401,9 @@ export class MissionSimulation {
   enemyTick(e,dt){updateEnemy(this,e,dt)}
   /** Kontrollér scenariespecifikke betingelser for succes eller fiasko. */
   evaluate(dt){
+    if(this.result)return;
+    refreshThreat(this);
+    if(this.civilians.some(c=>c.state==='lost')){this.result='failure';this.failureReason='A required civilian was lost.';this.report(this.failureReason);return;}
     const s=this.stats,goal=this.mission.goal;
     if(s.officers===0){this.result='failure';this.failureReason='All officers incapacitated.'}
     if(!this.result&&goal==='lockdown'&&s.officers<this.units.length){this.result='failure';this.failureReason='An officer was incapacitated. This scenario requires the whole squad.'}
@@ -403,7 +424,7 @@ export class MissionSimulation {
   /** Returnér et objekt med missionsmålets titel, detaljer og fremskridt til HUD. */
   get objective(){
     const s=this.stats,goal=this.mission.goal;
-    if(this.mission.hostageScene){const held=this.civilians.filter(c=>this.hostageStatus(c)==='held').length;return {title:'Protect all hostages',detail:s.safe+'/'+s.civilians+' safe · '+held+' held',progress:(s.arrested+s.neutralized+s.safe)/(this.enemies.length+s.civilians)}}
+    if(this.mission.hostageScene){const held=this.civilians.filter(c=>this.hostageStatus(c)==='held').length;return {title:'Protect all hostages',detail:s.safe+'/'+s.civilians+' safe · '+held+' held · '+this.negotiationState.toUpperCase(),progress:(s.arrested+s.neutralized+s.safe)/(this.enemies.length+s.civilians)}}
     if(goal==='rescue')return {title:'Evacuate civilians',detail:s.safe+'/'+s.civilians+' safe',progress:s.safe/s.civilians};
     if(goal==='control')return {title:'Hold objective zone',detail:Math.floor(this.controlTime)+' / '+this.mission.control.seconds+'s · '+this.controlState,progress:this.controlTime/this.mission.control.seconds};
     if(goal==='warrant'){const e=this.enemies.find(e=>e.id===this.mission.priorityId),known=this.fog.known('enemy',e.id);return {title:'Priority suspect: arrest alive',detail:'S'+e.id+' · '+(known?.state||'not located'),progress:(s.arrested+s.neutralized+s.safe)/(this.enemies.length+s.civilians)}}
@@ -424,5 +445,5 @@ export class MissionSimulation {
   }
   /** Tæl aktive betjente, fjendernes tilstande og evakuerede civile. */
   get quality(){return damageSummary(this)}
-  get stats(){return {hostile:this.enemies.filter(e=>e.state==='hostile').length,surrendered:this.enemies.filter(e=>e.state==='surrendered').length,arrested:this.enemies.filter(e=>e.state==='arrested').length,neutralized:this.enemies.filter(e=>e.state==='down').length,safe:this.civilians.filter(c=>c.state==='safe').length,civilians:this.civilians.length,officers:this.units.filter(u=>u.hp>0).length}}
+  get stats(){return {hostile:this.enemies.filter(e=>e.state==='hostile').length,surrendered:this.enemies.filter(e=>e.state==='surrendered').length,arrested:this.enemies.filter(e=>e.state==='arrested').length,neutralized:this.enemies.filter(e=>e.state==='down').length,safe:this.civilians.filter(c=>c.state==='safe').length,civilians:this.civilians.length,lost:this.civilians.filter(c=>c.state==='lost').length,officers:this.units.filter(u=>u.hp>0).length}}
 }

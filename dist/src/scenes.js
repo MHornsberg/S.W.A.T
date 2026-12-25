@@ -27,7 +27,7 @@ export class MissionScene extends Phaser.Scene {
   /** Registrér scenens navn hos Phaser. */
   constructor(){super('Mission')}
   /** Indlæs data og opret den turbaserede simulation. */
-  init(data){this.campaign=data.campaign;this.controller=this.game.controller;this.difficulty=data.difficulty||'normal';this.scenarioId=data.scenarioId||null;this.sim=new TurnMissionSimulation(this.campaign,this.difficulty,this.scenarioId);this.mission=this.sim.mission;this.selected=0;this.group=false;this.mode='auto';this.finished=false;this.paused=false;this.rewarded=false;this.lastHud=0;this.lastVision=-1;this.showVision=this.controller.settings.vision;this.sim.setFogEnabled(this.controller.settings.fog);this.fogRevision=-1;this.drag=null;this.seenEvents=new WeakSet();this.animationTime=0}
+  init(data){this.campaign=data.campaign;this.attemptId=data.attemptId;this.controller=this.game.controller;this.difficulty=data.difficulty||'normal';this.scenarioId=data.scenarioId||null;this.sim=new TurnMissionSimulation(this.campaign,this.difficulty,this.scenarioId);this.mission=this.sim.mission;this.selected=0;this.group=false;this.mode='auto';this.finished=false;this.paused=false;this.rewarded=false;this.lastHud=0;this.lastVision=-1;this.showVision=this.controller.settings.vision;this.sim.setFogEnabled(this.controller.settings.fog);this.fogRevision=-1;this.drag=null;this.seenEvents=new WeakSet();this.animationTime=0}
   /** Indlæs de realistiske sprite-atlas én gang (lokale PNG-filer). */
   preload(){
     preloadEnvironment(this);
@@ -41,6 +41,12 @@ export class MissionScene extends Phaser.Scene {
     this.units=this.sim.units;this.enemies=this.sim.enemies;this.civilians=this.sim.civilians;
     this.entityView=e=>({entity:e,walked:e.strideDistance||0,sprite:this.add.image(0,0,this.textures.exists(FRONT_KEY)?FRONT_KEY:'__MISSING').setOrigin(.5,1).setVisible(false),graphic:this.add.graphics().setDepth(2200),label:this.add.text(0,0,'',{fontFamily:'Arial',fontSize:12,fontStyle:'bold',color:'#ffffff',stroke:'#0b141a',strokeThickness:3}).setOrigin(.5).setDepth(2400)});
     this.views=[...this.units.map(e=>({...this.entityView(e),type:'officer'})),...this.enemies.map(e=>({...this.entityView(e),type:'enemy'})),...this.civilians.map(e=>({...this.entityView(e),type:'civilian'}))];
+    if(this.mission.hostageScene){
+      const guard={...(this.sim.layout.bankGuard||{x:17.5,y:18.5}),id:100,facing:0,state:'injured'};
+      this.bankGuardView={...this.entityView(guard),type:'guard'};this.views.push(this.bankGuardView);
+      this.bankRobberRoutes=new Map(this.enemies.map(e=>{const start=this.sim.layout.entrances[0],end={x:Math.floor(e.x),y:Math.floor(e.y)};return [e.id,[{x:start.x+.5,y:start.y+.5},...findPath(start,end,this.sim.layout).map(p=>({x:p.x+.5,y:p.y+.5}))]]}));
+    }
+
     this.doorGraphic=this.add.graphics().setDepth(1999);this.fogGraphic=this.add.graphics().setDepth(2005);this.visionGraphic=this.add.graphics().setDepth(2010);this.coverGraphic=this.add.graphics().setDepth(2070);this.controlGraphic=this.add.graphics().setDepth(2080);this.controlLabel=this.add.text(0,0,'',{fontFamily:'Arial',fontSize:12,fontStyle:'bold',color:'#ffffff',stroke:'#0b141a',strokeThickness:4}).setOrigin(.5).setDepth(2090).setVisible(!!this.mission.control);this.planGraphic=this.add.graphics().setDepth(2150);this.effects=this.add.graphics().setDepth(2600);this.particleViews=[];this.vehicleShadow=this.add.graphics().setDepth(2189);this.vehicleLights=this.add.graphics().setDepth(2191);this.extractGraphic=this.add.graphics().setDepth(2100);this.extractLabel=this.add.text(0,0,'EVAC',{fontFamily:'Arial',fontSize:12,fontStyle:'bold',color:'#e4ffe5',stroke:'#10271b',strokeThickness:4}).setOrigin(.5).setDepth(2101);
     this.resize=()=>{this.world.resize();this.lastVision=-1;this.fogRevision=-1;this.configureCamera();this.render()};this.scale.on('resize',this.resize);
     this.events.once('shutdown',()=>{this.scale.off('resize',this.resize);this.input.keyboard?.off('keydown',this.keyDown,this);this.world.destroy();this.controller.activeScene=null});
@@ -71,6 +77,7 @@ export class MissionScene extends Phaser.Scene {
     overlay.innerHTML='<div class="opening-progress"></div><h2></h2><p></p><div class="opening-actions"><button class="ghost">Skip intro</button><button class="primary">Continue</button></div>';
     this.controller.root.append(overlay);this.openingOverlay=overlay;this.controller.root.querySelector('#tactical-hud')?.setAttribute('inert','');this.controller.root.querySelector('#tactical-hud')?.classList.add('intro-hud');
     overlay.querySelector('.ghost').onclick=()=>this.finishOperation();
+    if(this.mission.hostageScene)overlay.querySelector('.ghost').hidden=true;
     overlay.querySelector('.primary').onclick=()=>this.advanceOperation();
     this.showOpeningStep();
   }
@@ -79,10 +86,13 @@ export class MissionScene extends Phaser.Scene {
     this.openingOverlay.querySelector('h2').textContent=step.title;
     this.openingOverlay.querySelector('p').textContent=step.text;
     this.openingOverlay.querySelector('.opening-progress').style.width=((this.openingIndex+1)/this.sim.opening.length*100)+'%';
-    if(step.phase==='briefing'){
+    const bankStage=step.phase.startsWith('bank-');
+    if(this.mission.hostageScene){const button=this.openingOverlay.querySelector('.primary');button.disabled=step.phase!=='ready';button.textContent=step.phase==='ready'?'Continue':'Scene playing…';}
+    if(step.phase==='bank-incident')this.controller.audio.play('combat');
+    if(step.phase==='briefing'||bankStage){
       if(this.mission.hostageScene){
         const c=this.cameras.main,a=this.sim.layout.incident;
-        this.previousZoom=c.zoom;
+        this.previousZoom??=c.zoom;
         // Hele bankens grundplan med plads til briefingen under billedet.
         const h=Math.max(200,this.scale.height-(this.openingOverlay?.offsetHeight||220)-24);
         const zoom=Math.min(c.zoom,(this.scale.width-24)/((a.w+a.d)*this.world.t+45),h/((a.w+a.d)*this.world.t*.48+75));
@@ -93,11 +103,11 @@ export class MissionScene extends Phaser.Scene {
     else {if(this.previousZoom){this.cameras.main.setZoom(this.previousZoom);this.previousZoom=null;}this.centerMap((this.deployPoint.x+this.sim.layout.spawn.x)/2,(this.deployPoint.y+this.sim.layout.spawn.y)/2);}
   }
   advanceOperation(){this.openingIndex++;this.openingElapsed=0;this.showOpeningStep()}
-  finishOperation(){if(!this.openingActive)return;this.openingActive=false;if(this.previousZoom){this.cameras.main.setZoom(this.previousZoom);this.previousZoom=null;}this.openingOverlay?.remove();this.controller.root.querySelector('#tactical-hud')?.removeAttribute('inert');this.controller.root.querySelector('#tactical-hud')?.classList.remove('intro-hud');this.fogRevision=-1;this.focusUnit();this.controller.updateMission(this);this.render();}
+  finishOperation(){if(!this.openingActive)return;this.openingActive=false;this.controller.startCareerAttempt(this);if(this.previousZoom){this.cameras.main.setZoom(this.previousZoom);this.previousZoom=null;}this.openingOverlay?.remove();this.controller.root.querySelector('#tactical-hud')?.removeAttribute('inert');this.controller.root.querySelector('#tactical-hud')?.classList.remove('intro-hud');this.fogRevision=-1;this.focusUnit();this.controller.updateMission(this);this.render();}
   animateOperation(dt){
     if(!this.openingActive)return;
     this.openingElapsed+=dt;
-    if(!(this.mission.hostageScene&&this.openingIndex===0)&&this.openingElapsed>=this.sim.opening[this.openingIndex].duration){this.advanceOperation();if(!this.openingActive)return}
+    if(!(this.mission.hostageScene&&this.sim.opening[this.openingIndex].phase==='ready')&&this.openingElapsed>=this.sim.opening[this.openingIndex].duration){this.advanceOperation();if(!this.openingActive)return}
     this.render();
   }
   renderArrival(){
@@ -107,7 +117,7 @@ export class MissionScene extends Phaser.Scene {
     const q=sampleArrival(this.arrivalRoute,progress),pos=this.world.project(q.x,q.y);
     // Hjulenes kontaktpunkter kalibreres til samme grundplan som parkering.
     const flip=progress===1?this.parkedTruck.axis==='y':Math.abs(Math.sin(q.facing))>Math.abs(Math.cos(q.facing));
-    const show=!active||phase!=='briefing',profile=this.parkedTruck.profile,lights=this.vehicleLights,shadow=this.vehicleShadow;
+    const show=!active||!(phase==='briefing'||phase?.startsWith('bank-')),profile=this.parkedTruck.profile,lights=this.vehicleLights,shadow=this.vehicleShadow;
     lights.clear();shadow.clear();
     if(this.truck){
       const texture=this.textures.get(TRUCK_KEY).getSourceImage(),crop=texture.vehicleCrop||{x:0,y:0};
@@ -129,10 +139,10 @@ export class MissionScene extends Phaser.Scene {
         }
       }
     }
-    this.fogGraphic.setVisible(!(active&&phase==='briefing'&&this.mission.hostageScene));
+    this.fogGraphic.setVisible(!(active&&this.mission.hostageScene&&(phase==='briefing'||phase?.startsWith('bank-'))));
     if(active)for(const v of this.views)if(v.type==='officer'){
       const i=this.units.indexOf(v.entity),delay=1.65+i*.65,route=this.disembarkRoutes[i];
-      if(phase==='briefing'||arrival&&this.openingElapsed<delay){v.sprite.setVisible(false);v.graphic.setVisible(false);v.label.setVisible(false);continue;}
+      if(phase==='briefing'||phase?.startsWith('bank-')||arrival&&this.openingElapsed<delay){v.sprite.setVisible(false);v.graphic.setVisible(false);v.label.setVisible(false);continue;}
       // Ingen fem sprites på samme position: vis en efter en, langs hvert sit kortforløb.
       const u=v.entity,planned=route.length>1?Math.max(.9,Math.min(2.0,(route.length-1)*.43)):0.1;
       const p=arrival?Math.max(0,Math.min(1,(this.openingElapsed-delay)/planned)):1;
@@ -161,7 +171,11 @@ export class MissionScene extends Phaser.Scene {
   /** Justér kameraets zoom inden for min/max. */
   zoomBy(delta){if(this.paused||this.finished)return;const camera=this.cameras.main;camera.setZoom(Phaser.Math.Clamp(camera.zoom+delta,.48,1.8))}
   /** Styr hvilke figurer grafiklaget må vise under fog. */
-  actorVisible(v){if(this.openingActive&&this.sim.opening[this.openingIndex]?.phase==='briefing')return v.type!=='officer'&&(this.mission.hostageScene||!this.sim.fogEnabled||this.sim.visibleToSquad(v.entity));return v.type==='officer'||(v.type==='civilian'&&v.entity.state==='evacuating')||this.sim.visibleToSquad(v.entity)||(v.type==='enemy'&&contactStatus(this.sim,'enemy',v.entity).resolved)}
+  actorVisible(v){
+    const phase=this.openingActive?this.sim.opening[this.openingIndex]?.phase:null;
+    if(v.type==='guard')return !!(phase?.startsWith('bank-')||this.sim.visibleToSquad(v.entity));
+    if(this.mission.hostageScene&&phase?.startsWith('bank-'))return v.type!=='officer'&&!(v.type==='enemy'&&phase==='bank-normal');
+    if(this.openingActive&&this.sim.opening[this.openingIndex]?.phase==='briefing')return v.type!=='officer'&&(this.mission.hostageScene||!this.sim.fogEnabled||this.sim.visibleToSquad(v.entity));return v.type==='officer'||(v.type==='civilian'&&v.entity.state==='evacuating')||this.sim.visibleToSquad(v.entity)||(v.type==='enemy'&&contactStatus(this.sim,'enemy',v.entity).resolved)}
   /** Returnér valgt betjent. */
   get activeUnit(){return this.units[this.selected]}
   /** Vælg en aktiv betjent og afslut gruppemarkering. */
@@ -206,7 +220,14 @@ export class MissionScene extends Phaser.Scene {
   /** Planlæg specialevne og giv UI feedback. */
   useSkill(){if(!this.paused&&!this.finished&&this.sim.skill(this.activeUnit.id)){this.controller.audio.play('success');this.controller.updateMission(this)}}
   /** Oversæt tastaturgenveje til spilhandlinger. */
-  keyDown(e){if(this.openingActive){if(e.key==='Escape')this.finishOperation();return}if(this.finished||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;const key=e.key.toLowerCase();if(key==='r'){this.focusUnit();return}if(key==='i'){this.focusIncident();return}if(key==='+'||key==='='){this.zoomBy(.15);return}if(key==='-'){this.zoomBy(-.15);return}if(key==='escape'){if(!this.paused){const menu=document.querySelector('#mission-menu');if(menu&&!menu.hidden)this.controller.toggleMissionMenu(false);else this.controller.pauseMission(this)}return}if(this.paused)return;if(key==='t'){this.executeTurn();return}if(/^[1-9]$/.test(key))this.select(Number(key)-1);if(key==='a')this.setMode('engage');if(key==='q')this.setMode('arrest');if(key==='n')this.setMode('negotiate');if(key==='f')this.toggleSprint();if(key==='m'&&!e.repeat)this.controller.toggleMissionMenu();if(key==='x')this.setMode('auto');if(key==='h')this.command('hold');if(key==='g')this.toggleGroup();if(key==='c')this.setMode('cover');if(key==='d')this.setMode('door');if(key==='v')this.toggleVision();if(key==='k')this.useKit();if(key===' '){e.preventDefault();this.useSkill()}}
+  keyDown(e){
+    if(this.openingActive){
+      if(e.key==='Escape'){
+        const phase=this.sim.opening[this.openingIndex]?.phase;
+        if(!this.mission.hostageScene||phase==='ready')this.finishOperation();
+      }
+      return;
+    }if(this.finished||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;const key=e.key.toLowerCase();if(key==='r'){this.focusUnit();return}if(key==='i'){this.focusIncident();return}if(key==='+'||key==='='){this.zoomBy(.15);return}if(key==='-'){this.zoomBy(-.15);return}if(key==='escape'){if(!this.paused){const menu=document.querySelector('#mission-menu');if(menu&&!menu.hidden)this.controller.toggleMissionMenu(false);else this.controller.pauseMission(this)}return}if(this.paused)return;if(key==='t'){this.executeTurn();return}if(/^[1-9]$/.test(key))this.select(Number(key)-1);if(key==='a')this.setMode('engage');if(key==='q')this.setMode('arrest');if(key==='n')this.setMode('negotiate');if(key==='f')this.toggleSprint();if(key==='m'&&!e.repeat)this.controller.toggleMissionMenu();if(key==='x')this.setMode('auto');if(key==='h')this.command('hold');if(key==='g')this.toggleGroup();if(key==='c')this.setMode('cover');if(key==='d')this.setMode('door');if(key==='v')this.toggleVision();if(key==='k')this.useKit();if(key===' '){e.preventDefault();this.useSkill()}}
   /** Start registrering af tryk/træk på kortet. */
   pointerDown(pointer){if(this.openingActive||this.paused||this.finished)return;this.drag={id:pointer.id,x:pointer.x,y:pointer.y,lastX:pointer.x,lastY:pointer.y,moved:false}}
   /** Panorér kameraet ved træk. */
@@ -271,25 +292,44 @@ export class MissionScene extends Phaser.Scene {
   }
   /** Opdatér én figurs position, synlighed, statusmarkør og udseende. */
   renderActor(v){
-    const e=v.entity,g=v.graphic,status=v.type==='enemy'?contactStatus(this.sim,'enemy',e):null,visible=this.actorVisible(v);g.setVisible(visible);v.sprite.setVisible(false);v.label.setVisible(visible);if(!visible){v.walked=e.strideDistance||0;return;}const position=status?.position||e,p=this.world.project(position.x,position.y),s=Math.max(.70,Math.min(1.25,this.world.t/39)),isOfficer=v.type==='officer',enemy=v.type==='enemy';
+    const e=v.entity,g=v.graphic,status=v.type==='enemy'?contactStatus(this.sim,'enemy',e):null,visible=this.actorVisible(v);g.setVisible(visible);v.sprite.setVisible(false);v.label.setVisible(visible);if(!visible){v.walked=e.strideDistance||0;return;}let position=status?.position||e;
+    const openingPhase=this.openingActive?this.sim.opening[this.openingIndex]?.phase:null;
+    if(v.type==='enemy'&&openingPhase==='bank-robbery'){
+      const route=this.bankRobberRoutes?.get(e.id);const progress=Math.max(0,Math.min(1,(this.openingElapsed-(e.id-1)*.12)/3.7));
+      if(progress===0){g.setVisible(false);v.label.setVisible(false);return;}
+      if(route?.length>1)position=sampleArrival(route,progress);
+    }
+    const p=this.world.project(position.x,position.y),s=Math.max(.70,Math.min(1.25,this.world.t/39)),isOfficer=v.type==='officer',enemy=v.type==='enemy';
     const selected=isOfficer&&(this.group&&e.hp>0||e===this.activeUnit),down=isOfficer?e.hp<=0:enemy&&e.state==='down',arrested=enemy&&e.state==='arrested',safe=v.type==='civilian'&&e.state==='safe',surrender=enemy&&e.state==='surrendered';
     g.setPosition(p.x,p.y).setScale(s,s).setDepth(2200+p.y*.1).clear();v.label.setPosition(p.x,p.y+11*s).setVisible(!safe&&!this.openingActive&&this.controller.settings.labels);
     if(safe){v.label.setVisible(false);return}
+    if(v.type==='guard'){
+      const falling=openingPhase==='bank-incident',standing=['bank-normal','bank-robbery'].includes(openingPhase)||(falling&&this.openingElapsed<.45);
+      if(standing){const sprite=v.sprite,pose=spritePose({type:'officer',id:1,facing:0});sprite.setTexture(pose.key,pose.frame).setVisible(true).setOrigin(.5,1).setPosition(p.x,p.y).setScale(s*49/309).setTint(0x9ca9aa).setRotation(falling?Math.min(1,this.openingElapsed/.45)*1.3:0).setDepth(2201+p.y*.1);}
+      else drawProneHostage(g,1,0,true);
+      v.label.setText(standing?'BANK GUARD':'GUARD · INJURED').setColor('#dceefc').setVisible(true);return;
+    }
+    if(v.type==='civilian'&&e.state==='lost'){
+      drawProneHostage(g,e.id,0);v.label.setText('C'+e.id+' · LOST').setColor('#f2a0a0').setVisible(true);return;
+    }
+
     const color=isOfficer?e.officer.gear.uniform.color:enemy?(arrested?0x748c83:surrender?0xe9ba62:0xc35f58):0xe9c16d;
     const outline=isOfficer?(selected?0xd9ec9d:0x91bcd5):enemy?(arrested?0x74a998:surrender?0xffd77e:0xf38b80):0xf8cf72;
     const walked=e.strideDistance||0,moving=walked-v.walked>0.00001;v.walked=walked;
     g.fillStyle(0x040a0f,.7).fillEllipse(3,3,26,10);g.lineStyle(selected?2.5:1.6,outline,.94).strokeEllipse(0,1,25,11);
     // Sprite-animation følger faktisk afstand og retning, også under sprint.
     const action=this.sim.events.some(ev=>ev.type==='shot'&&ev.from&&Math.hypot(ev.from.x-e.x,ev.from.y-e.y)<.2);
-    const posture=v.type==='civilian'&&this.mission.hostageScene?hostagePose(e.id,this.sim.hostageStatus(e)):'standing';
+    let posture=v.type==='civilian'&&this.mission.hostageScene?hostagePose(e.id,this.sim.hostageStatus(e)):'standing';
+    if(v.type==='civilian'&&['bank-normal','bank-robbery','bank-incident'].includes(openingPhase))posture='standing';
+    if(v.type==='civilian'&&openingPhase==='bank-hostages'&&this.openingElapsed<.3+(e.id%5)*.24)posture='kneeling';
     if(posture==='prone'){
-      g.clear();drawProneHostage(g,e.id,this.animationTime);
-      v.label.setPosition(p.x,p.y+15*s).setVisible(this.openingActive&&this.mission.hostageScene||this.controller.settings.labels).setText(this.openingActive?'C'+e.id:'C'+e.id+' · HELD').setColor('#ffdf9a').setFontSize(10);
+      g.clear();drawProneHostage(g,e.id,this.animationTime);if(e.atRisk)g.lineStyle(2,0xf16d65,1).strokeEllipse(0,0,45,24);
+      v.label.setPosition(p.x,p.y+15*s).setVisible(this.openingActive&&this.mission.hostageScene||this.controller.settings.labels).setText(this.openingActive?'C'+e.id:'C'+e.id+(e.atRisk?' · AT RISK':' · HELD')).setColor('#ffdf9a').setFontSize(10);
       return;
     }
     const stagedHostage=enemy&&this.mission.hostageScene&&this.openingActive&&!e.tracking?this.civilians.find(c=>c.guardId===e.id):null;
     const facing=stagedHostage?Math.atan2(stagedHostage.y-e.y,stagedHostage.x-e.x):e.facing;
-    const pose=spritePose({type:v.type,id:e.id,facing,moving,walked,time:this.animationTime,crouched:!!e.inCover||posture==='kneeling',surrendered:surrender,arrested,down,shooting:action});
+    const pose=spritePose({type:enemy&&this.mission.hostageScene?'bankEnemy':v.type,id:e.id,facing:position.facing??facing,moving:moving||openingPhase==='bank-robbery',walked:openingPhase==='bank-robbery'?this.openingElapsed*2:walked,time:this.animationTime,crouched:!!e.inCover||posture==='kneeling',surrendered:surrender,arrested,down,shooting:action});
     const textured=this.textures.exists(pose.key)&&this.textures.get(pose.key).has(pose.frame);
     if(textured){
       const sprite=v.sprite;
@@ -356,7 +396,7 @@ export class MissionScene extends Phaser.Scene {
     sprite.setTexture(key).setPosition(p.x,p.y).setDisplaySize(size,size).setAlpha(alpha).setTint(tint).setVisible(true);
   }
   /** Gentegn dynamiske elementer ud fra simulationen. */
-  render(){this.syncViews();drawDoors(this);this.renderPlans();if(this.fogRevision!==this.sim.fog.revision){this.fogRevision=this.sim.fog.revision;this.world.drawFog(this.fogGraphic,this.sim.fog)}this.renderExtraction();this.renderCover();this.renderControl();if(this.sim.time-this.lastVision>.11||this.lastVision<0)this.renderVision();for(const v of this.views)this.renderActor(v);this.renderArrival();const g=this.effects;g.clear();let particleIndex=0;for(const p of this.particleViews)p.setVisible(false);
+  render(){this.syncViews();drawDoors(this);this.renderPlans();if(this.fogRevision!==this.sim.fog.revision){this.fogRevision=this.sim.fog.revision;this.world.drawFog(this.fogGraphic,this.sim.fog)}this.renderExtraction();this.renderCover();this.renderControl();if(this.sim.time-this.lastVision>.11||this.lastVision<0)this.renderVision();for(const v of this.views)this.renderActor(v);this.renderArrival();const g=this.effects;g.clear();if(this.openingActive&&this.sim.opening[this.openingIndex]?.phase==='bank-incident'&&this.openingElapsed<.18&&this.bankGuardView){const p=this.world.project(this.bankGuardView.entity.x,this.bankGuardView.entity.y);g.fillStyle(0xffe6a2,.65).fillCircle(p.x,p.y-22,9);g.fillStyle(0xfff4cc,.8).fillCircle(p.x,p.y-22,3)}let particleIndex=0;for(const p of this.particleViews)p.setVisible(false);
     for(const ev of this.sim.events){
       if(ev.type==='shot'){if(!this.sim.visibleToSquad(ev.from)||!this.sim.visibleToSquad(ev.to))continue;const a=this.world.project(ev.from.x,ev.from.y,.6),b=this.world.project(ev.to.x,ev.to.y,.6);if(this.controller.settings.effects){g.lineStyle(2,ev.enemy?0xff8979:0xe9e9a1,Math.min(1,ev.ttl*8)).lineBetween(a.x,a.y,b.x,b.y);g.fillStyle(ev.enemy?0xff996f:0xfbe9ad,.85).fillCircle(a.x,a.y,4);if(!ev.miss)g.fillCircle(b.x,b.y,3);const fade=Math.min(1,ev.ttl*8);this.shotParticle(particleIndex++,'flash00',a,this.world.t*.50,fade,0xffdca3);if(!ev.miss)this.shotParticle(particleIndex++,'whitePuff00',b,this.world.t*(.4+(1-fade)*.35),fade*.65)}if(!this.seenEvents.has(ev)){this.seenEvents.add(ev);this.controller.audio.play('combat')}}
       else if(ev.type==='skill'&&this.controller.settings.effects){const p=this.world.project(ev.x,ev.y);g.lineStyle(2,0x9beae0,ev.ttl*1.5).strokeEllipse(p.x,p.y,(.65-ev.ttl)*100,(.65-ev.ttl)*50)}

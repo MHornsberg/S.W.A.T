@@ -11,7 +11,7 @@ export default {
   "instructions": [
     "Rescue and evacuate all fifteen hostages.",
     "Resolve every suspect.",
-    "Negotiate to obtain surrender before arrest. Each suspect can respond to dialogue once per round.",
+    "Choose dialogue, specialist dialogue or respond to a critical demand; each suspect responds once per round. Failed dialogue can escalate the crisis.",
     "Assign different roles and protect the civilian escort; hostile suspects continue acting on their turns."
   ],
   "enemies": 6,
@@ -37,7 +37,7 @@ export default {
       ]
     }
   ],
-  "story": "Fifteen customers and employees are being held at gunpoint inside Ashport Central Bank. Some lie on the floor, others kneel. The SWAT unit is called when dialogue with the suspects stalls.",
+  "story": "Fifteen customers and employees are being held at gunpoint inside Ashport Central Bank. All fifteen lie face down with their arms out to the sides. The SWAT unit is called when dialogue with the suspects stalls.",
   "lead": "Protect civilian lives. Resolve the incident and bring all fifteen hostages safely to the evacuation marker.",
   "opposition": "The suspects are divided and frightened. Hostages remain under guard until their captors surrender or are resolved.",
   "intent": "guarded",
@@ -45,8 +45,8 @@ export default {
   "event": {
     "id": "hostage-release",
     "title": "Hostage release",
-    "hint": "Dispatch may secure an early release through dialogue.",
-    "round": 3
+    "hint": "A first successful surrender through dialogue can release an additional hostage; a critical threat requires a response by the next turn.",
+    "trigger": "dialogue-surrender"
   },
   "eventContext": "Dispatch reports a change in conditions." ,
   createMap

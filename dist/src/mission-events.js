@@ -31,10 +31,9 @@ export function applyMissionEvent(sim, event) {
     case 'hostage-release': {
       // En fiktiv forhandlingshændelse frigiver én person, der stadig skal eskorteres.
       const c=sim.civilians.find(c=>c.state==='hostage'&&sim.activeGuard(c));
-      for(const e of sim.enemies)if(e.state==='hostile')e.resolve=Math.max(1,e.resolve-8);
       if(!c)return 'Dialogue update: no remaining guarded hostages.';
       c.guardId=null;
-      return 'Dispatch negotiated release of one hostage. The civilian awaits an officer for evacuation.';
+      return 'A dialogue breakthrough released one additional hostage. The civilian awaits an officer for evacuation.';
     }
     case 'dialogue-update': for(const e of sim.enemies)if(e.state==='hostile')e.resolve=Math.max(15,e.resolve-16);return 'A dialogue update reduces hostile resolve. Civilian protection remains the priority.';
     case 'evac-transfer': {

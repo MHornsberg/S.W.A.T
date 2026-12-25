@@ -12,10 +12,10 @@ const outfits=[
 ];
 export function hostagePose(id,status){
  if(status!=='held'&&status!=='released')return 'standing';
- return status==='held'&&id%5!==0?'prone':'kneeling';
+ return status==='held'?'prone':'standing';
 }
-export function drawProneHostage(g,id,time=0){
- const [shirt,trousers,skin,hair]=outfits[(id-1)%outfits.length];
+export function drawProneHostage(g,id,time=0,guard=false){
+ const [shirt,trousers,skin,hair]=guard?[0x486076,0x26323e,0xb88a71,0x312c29]:outfits[(id-1)%outfits.length];
  const a=[.40,-.44,2.73,-2.70][(id-1)%4],co=Math.cos(a),si=Math.sin(a);
  const xy=(x,y)=>({x:x*co-y*si,y:x*si+y*co});
  const circle=(x,y,r,color)=>{const p=xy(x,y);g.fillStyle(color,1).fillCircle(p.x,p.y,r)};
@@ -32,10 +32,10 @@ export function drawProneHostage(g,id,time=0){
  poly([[-5,-4],[2,-6],[8,-5.5],[10,-3],[10,3],[8,5.5],[2,6],[-5,4]],shade(shirt,.73));
  poly([[-4,-3],[2,-5],[8,-4.5],[9,-2],[9,2],[8,4.5],[2,5],[-4,3]],shirt);
  stroke(-4,0,7,breath,1,shade(shirt,1.2));
- // Bent arms resting on floor beside the head.
- stroke(7,-4,10,-9,4.9,shade(shirt,.9));stroke(10,-9,15,-8,3.8,skin);
- stroke(7,4,9,9,4.8,shirt);stroke(9,9,14,7,3.8,shade(skin,1.04));
- circle(16,-8,2.2,skin);circle(15,7,2.2,skin);
+ // Both arms extend sideways, perpendicular to the body, on the floor.
+ stroke(6,-4,6,-12,4.9,shade(shirt,.9));stroke(6,-12,6,-19,3.8,skin);
+ stroke(6,4,6,12,4.8,shirt);stroke(6,12,6,19,3.8,shade(skin,1.04));
+ circle(6,-20,2.2,skin);circle(6,20,2.2,skin);
  stroke(9,0,12,0,3.8,skin);
  // Head in profile, hair, ear – distinctive from a neutralized enemy.
  circle(14,0,4.4,hair);circle(15.7,1.15,3.3,skin);circle(14.5,3.2,1.3,shade(skin,.89));

@@ -4345,3 +4345,67 @@ input:focus-visible {
 #hostage-slots i.safe {
     background: #92d2a3;
 }
+
+/* Career progression and result ledger */
+.career-panel {
+    display: grid;
+    gap: 5px;
+    padding: 10px 12px;
+    margin: 10px 0;
+    border: 1px solid #53656b;
+    border-radius: 6px;
+    background: #101d25;
+    color: #dce7df;
+    font-size: 13px;
+}
+.career-panel progress {
+    width: 100%;
+    height: 6px;
+    accent-color: #b7d68c;
+}
+.career-report {
+    display: grid;
+    gap: 7px;
+    margin: 15px 0;
+    padding: 14px;
+    border: 1px solid #53656b;
+    border-radius: 6px;
+    background: #14242e;
+}
+.career-report > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.career-report .career-total {
+    padding-top: 9px;
+    border-top: 1px solid #53656b;
+    font-size: 18px;
+}
+.career-warning, .career-report .negative {
+    color: #f3a29b;
+}
+.career-report .positive {
+    color: #b9da91;
+}
+#career-live {
+    color: #d9e8a3;
+    font-weight: 600;
+}
+.hostage-ledger.critical {
+    border-color: #f07873;
+    box-shadow: 0 0 9px #dc51485c;
+}
+#hostage-slots i.risk, #hostage-slots i.lost {
+    background: #e97168;
+    border-color: #efb3ac;
+}
+.response-button {
+    pointer-events: auto;
+    border-color: #b58b51;
+    color: #f0dcad;
+}
+.response-button[hidden], .operation-opening button[hidden] {
+    display: none;
+}

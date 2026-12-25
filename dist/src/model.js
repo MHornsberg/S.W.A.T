@@ -1,3 +1,4 @@
+import {LEVEL_THRESHOLDS} from './career.js';
 import {CHAPTERS,storyContext,restoreStory} from './story.js';
 import {normalizeSettings} from './settings.js';
 import {courseFor,trainingPrice,restoreTraining,trainingBonuses} from './training.js';
@@ -87,12 +88,12 @@ export class Officer {
   }
   /** Ændr kun navnet; id, rang, XP og loadout forbliver uændrede. */
   rename(value){const name=normalizeOfficerName(value);if(!name)return false;this.name=name;return true}
-  /** Betjentens antal fuldførte missioner omsat til rangniveau. */
-  get rankLevel(){return this.missionsCompleted+1}
+  /** Fælles karriererang; individuel erfaring og træning er separate. */
+  get rankLevel(){return Math.max(1,Math.min(LEVEL_THRESHOLDS.length,this.careerLevel||1))}
   /** Beregn aktuel rang uden at gemme et ekstra tekstfelt. */
   get rank(){return rankForLevel(this.rankLevel)}
   /** Find næste rang, eller null ved øverste rang. */
-  get nextRank(){return this.rankLevel<RANKS.length?rankForLevel(this.rankLevel+1):null}
+  get nextRank(){return this.rankLevel<LEVEL_THRESHOLDS.length?rankForLevel(this.rankLevel+1):null}
   /** Find specialiseringen fra SKILLS. */
   get specialization(){return SKILLS[this.skill]}
   /** Oversæt loadout-id'er til de faktiske item-objekter. */
@@ -117,14 +118,17 @@ export class Officer {
 /** Klasse: holder kampagneniveau, credits og den samlede politistyrke. */
 export class Campaign {
   /** Initialiser klassens egne data; se parametrene for den konkrete klasse. */
-  constructor(level=1,roster=Array.from({length:5},(_,i)=>new Officer(i+1)),credits=500,storyHistory=[]){this.level=level;this.roster=roster;this.credits=credits;this.storyHistory=restoreStory(storyHistory,level)}
+  constructor(level=1,roster=Array.from({length:5},(_,i)=>new Officer(i+1)),credits=500,storyHistory=[]){this.level=level;this.roster=roster;this.credits=credits;this.storyHistory=restoreStory(storyHistory,level);this.setCareerLevel(1)}
+  get chapterIndex(){return this.level}
+  /** Karriererang kommer fra den fælles profil, aldrig fra historiekapitlet. */
+  setCareerLevel(level){this.careerLevel=Math.max(1,Math.min(LEVEL_THRESHOLDS.length,Math.floor(level)||1));this.roster.forEach(o=>o.careerLevel=this.careerLevel)}
   get completed(){return this.level>CHAPTERS.length}
   get currentMission(){return CHAPTERS[Math.min(this.level,CHAPTERS.length)-1]}
   /** Beregn aktuel rang uden at gemme et ekstra tekstfelt. */
-  get rank(){return rankForLevel(this.level)}
+  get rank(){return rankForLevel(this.careerLevel)}
   /** Find næste rang, eller null ved øverste rang. */
-  get nextRank(){return this.level<RANKS.length?rankForLevel(this.level+1):null}
-  /** Udbetal belønning, overfør erfaring og stig i niveau uden automatisk at udvide holdet. */
+  get nextRank(){return this.careerLevel<LEVEL_THRESHOLDS.length?rankForLevel(this.careerLevel+1):null}
+  /** Udbetal kampagnebelønning, overfør XP og fortsæt historien; ingen automatisk rangstigning. */
   promote(stats={},actionExperience={},missionService={}){if(this.completed)return this.rank;this.storyHistory.push({chapter:this.level,...Object.fromEntries(['arrested','safe','neutralized','officers'].map(k=>[k,Number.isSafeInteger(stats[k])&&stats[k]>=0?stats[k]:0]))});this.credits+=missionReward(this.level,stats);this.roster.forEach(o=>{o.applyExperience(actionExperience[o.id]);o.applyService(missionService[o.id]);o.xp+=100;o.missionsCompleted++});this.level++;return this.rank}
   /** Kontrollér ejerskab og credits; køb og aktivér udstyr til én bestemt betjent. */
   buyAndEquip(officerId,itemId){

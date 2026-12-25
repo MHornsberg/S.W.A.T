@@ -6,6 +6,8 @@
  */
 export const FRONT_KEY='tc-persons-front';
 export const BACK_KEY='tc-persons-back';
+export const BANK_FRONT_KEY='tc-bank-masked-front';
+export const BANK_BACK_KEY='tc-bank-masked-back';
 // [x, y, bredde, højde] – kontrollerede udsnit omkring figurens silhuet.
 // 4 rækker: mandlig betjent, kvindelig betjent, mistænkt, civil.
 export const FRONT_FRAMES=[
@@ -23,7 +25,7 @@ export const BACK_FRAMES=[
 
 /** Fordel den oprindelige femmandsstyrke på tre mænd og to kvinder. */
 export function characterRow(type,id){
-  return type==='officer'?([2,4].includes((id-1)%5+1)?1:0):type==='enemy'?2:3;
+  return type==='officer'?([2,4].includes((id-1)%5+1)?1:0):(type==='enemy'||type==='bankEnemy')?2:3;
 }
 export function frameName(row,col){return 'person-'+row+'-'+col}
 
@@ -36,6 +38,33 @@ export function registerCharacterFrames(scene){
       const name=frameName(row,col);
       if(!texture.has(name))texture.add(name,0,x,y,w,h);
     }));
+  }
+  registerMaskedBankFrames(scene);
+}
+
+/** Render the original atlas with a bank-specific uniform and balaclava at runtime. */
+function registerMaskedBankFrames(scene){
+  const variants=[
+    [FRONT_KEY,BANK_FRONT_KEY,FRONT_FRAMES,[[182,663],[486,663],[788,666],[1110,712]]],
+    [BACK_KEY,BANK_BACK_KEY,BACK_FRAMES,[[186,659],[492,660],[782,660],[1090,710]]]
+  ];
+  for(const [source,key,rows,heads] of variants){
+    if(scene.textures.exists(key)||!scene.textures.exists(source))continue;
+    const image=scene.textures.get(source).getSourceImage();
+    const texture=scene.textures.createCanvas(key,image.width,image.height);if(!texture)continue;
+    const ctx=texture.getContext();ctx.drawImage(image,0,0);
+    rows[2].forEach(([x,y,w,h],col)=>{
+      ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.globalCompositeOperation='source-atop';
+      ctx.fillStyle='rgba(102,114,69,.42)';ctx.fillRect(x,y+h*.17,w,h*.66);
+      ctx.fillStyle='rgba(31,35,29,.38)';ctx.fillRect(x,y+h*.81,w,h*.19);
+      const [cx,cy]=heads[col];
+      const shade=ctx.createRadialGradient(cx-9,cy-11,1,cx,cy,30);shade.addColorStop(0,'#444a41');shade.addColorStop(1,'#111714');
+      ctx.fillStyle=shade;ctx.beginPath();ctx.ellipse(cx,cy,23,29,0,0,Math.PI*2);ctx.fill();
+      if(source===FRONT_KEY||col===2||col===3){ctx.fillStyle='#9f8c79';ctx.fillRect(cx+1,cy-6,17,5);ctx.fillStyle='#181b18';ctx.fillRect(cx+9,cy-5,3,3);}
+      ctx.restore();
+      texture.add(frameName(2,col),0,x,y,w,h);
+    });
+    texture.refresh();
   }
 }
 
@@ -52,7 +81,8 @@ export function spritePose({type,id,facing=0,moving=false,walked=0,time=0,crouch
   if(surrendered||arrested){key=BACK_KEY;col=arrested?3:2}
   else if(crouched){col=3}
   // Rear suspect has a single walking pose; the alternate contact is a pass pose.
-  else if(moving){col=[1,0,2,0][Math.floor(cycle*4)];if(type==='enemy'&&rear&&col===2)col=1}
+  else if(moving){col=[1,0,2,0][Math.floor(cycle*4)];if((type==='enemy'||type==='bankEnemy')&&rear&&col===2)col=1}
   const bob=moving?-1.35*Math.abs(Math.sin(cycle*Math.PI*4)):Math.sin(time*2.7+id*1.1)*.28;
+  if(type==='bankEnemy')key=key===BACK_KEY?BANK_BACK_KEY:BANK_FRONT_KEY;
   return {key,frame:frameName(row,col),flip,rotation:down?(flip?-Math.PI/2:Math.PI/2):moving?Math.sin(cycle*Math.PI*2)*.038:0,bob:down?0:bob,recoil:shooting?1.1:0};
 }
