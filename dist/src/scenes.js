@@ -27,7 +27,7 @@ export class MissionScene extends Phaser.Scene {
   /** Registrér scenens navn hos Phaser. */
   constructor(){super('Mission')}
   /** Indlæs data og opret den turbaserede simulation. */
-  init(data){this.campaign=data.campaign;this.attemptId=data.attemptId;this.controller=this.game.controller;this.difficulty=data.difficulty||'normal';this.scenarioId=data.scenarioId||null;this.sim=new TurnMissionSimulation(this.campaign,this.difficulty,this.scenarioId);this.mission=this.sim.mission;this.selected=0;this.group=false;this.mode='auto';this.finished=false;this.paused=false;this.rewarded=false;this.lastHud=0;this.lastVision=-1;this.showVision=this.controller.settings.vision;this.sim.setFogEnabled(this.controller.settings.fog);this.fogRevision=-1;this.drag=null;this.seenEvents=new WeakSet();this.animationTime=0}
+  init(data){this.campaign=data.campaign;this.attemptId=data.attemptId;this.dispatchStarted=!!data.dispatchStarted;this.controller=this.game.controller;this.difficulty=data.difficulty||'normal';this.scenarioId=data.scenarioId||null;this.sim=new TurnMissionSimulation(this.campaign,this.difficulty,this.scenarioId);this.mission=this.sim.mission;this.selected=0;this.group=false;this.mode='auto';this.finished=false;this.paused=false;this.rewarded=false;this.lastHud=0;this.lastVision=-1;this.showVision=this.controller.settings.vision;this.sim.setFogEnabled(this.controller.settings.fog);this.fogRevision=-1;this.drag=null;this.seenEvents=new WeakSet();this.animationTime=0}
   /** Indlæs de realistiske sprite-atlas én gang (lokale PNG-filer). */
   preload(){
     preloadEnvironment(this);
@@ -74,7 +74,7 @@ export class MissionScene extends Phaser.Scene {
     });
     this.openingIndex=0;this.openingElapsed=0;this.openingActive=true;
     const overlay=document.createElement('section');overlay.className='operation-opening';overlay.setAttribute('aria-label','Operation introduction');
-    overlay.innerHTML='<div class="opening-progress"></div><h2></h2><p></p><div class="opening-actions"><button class="ghost">Skip intro</button><button class="ghost dispatch-replay" hidden>Replay dispatch</button><button class="primary">Continue</button></div>';
+    overlay.innerHTML='<div class="opening-progress"></div><h2></h2><p></p><small class="dispatch-status" role="status" hidden></small><div class="opening-actions"><button class="ghost">Skip intro</button><button class="ghost dispatch-replay" hidden>Replay dispatch</button><button class="primary">Continue</button></div>';
     this.controller.root.append(overlay);this.openingOverlay=overlay;this.controller.root.querySelector('#tactical-hud')?.setAttribute('inert','');this.controller.root.querySelector('#tactical-hud')?.classList.add('intro-hud');
     overlay.querySelector('.ghost').onclick=()=>this.finishOperation();
     if(this.mission.hostageScene)overlay.querySelector('.ghost').hidden=true;
@@ -83,7 +83,8 @@ export class MissionScene extends Phaser.Scene {
       const step=this.sim.opening[this.openingIndex];
       if(step?.phase!=='bank-dispatch')return;
       this.openingElapsed=0;
-      this.controller.audio.speakDialogue([{speaker:'dispatch',text:step.text}]);
+      this.controller.audio.playDispatch();
+      this.updateDispatchStatus();
     };
     this.showOpeningStep();
   }
@@ -95,8 +96,17 @@ export class MissionScene extends Phaser.Scene {
     const bankStage=step.phase.startsWith('bank-');
     if(this.mission.hostageScene){const button=this.openingOverlay.querySelector('.primary');button.disabled=step.phase!=='ready';button.textContent=step.phase==='ready'?'Continue':'Scene playing…';}
     this.openingOverlay.querySelector('.dispatch-replay').hidden=step.phase!=='bank-dispatch';
+    this.openingOverlay.querySelector('.dispatch-status').hidden=step.phase!=='bank-dispatch';
     if(step.phase==='bank-incident')this.controller.audio.play('combat');
-    if(step.phase==='bank-dispatch')this.controller.audio.speakDialogue([{speaker:'dispatch',text:step.text}]);
+    if(step.phase==='bank-dispatch'){
+      // Direkte scene-start kan forekomme uden Deploy-knappen.
+      // Ved almindelig start er optagelsen allerede i gang.
+      if(!this.dispatchStarted){
+        this.dispatchStarted=true;
+        this.controller.audio.playDispatch();
+      }
+      this.updateDispatchStatus();
+    }
     if(step.phase==='briefing'||bankStage){
       if(this.mission.hostageScene){
         const c=this.cameras.main,a=this.sim.layout.incident;
@@ -110,6 +120,26 @@ export class MissionScene extends Phaser.Scene {
     }
     else {if(this.previousZoom){this.cameras.main.setZoom(this.previousZoom);this.previousZoom=null;}this.centerMap((this.deployPoint.x+this.sim.layout.spawn.x)/2,(this.deployPoint.y+this.sim.layout.spawn.y)/2);}
   }
+  /** Radiostatus: en afvist afspilning må ikke forsvinde som en tavs intro. */
+  updateDispatchStatus(){
+    const status=this.controller.audio.dispatchStatus;
+    const messages={
+      idle:'Radio playback has not started. Select Replay dispatch.',
+      loading:'Connecting to dispatch…',
+      playing:'Dispatch radio playing…',
+      complete:'Dispatch received.',
+      muted:'Radio audio disabled in Settings.',
+      blocked:'Browser blocked playback. Select Replay dispatch.',
+      unavailable:'Radio recording could not be played. Select Replay dispatch.'
+    };
+    const label=this.openingOverlay.querySelector('.dispatch-status');
+    if(label.textContent!==messages[status])label.textContent=messages[status]||messages.idle;
+
+    const failed=['idle','muted','blocked','unavailable'].includes(status);
+    const button=this.openingOverlay.querySelector('.primary');
+    button.disabled=!failed;
+    button.textContent=failed?'Continue without audio':'Scene playing…';
+  }
   advanceOperation(){
     if(this.sim.opening[this.openingIndex]?.phase==='bank-dispatch')this.controller.audio.stopSpeech();
     this.openingIndex++;this.openingElapsed=0;this.showOpeningStep();
@@ -118,7 +148,20 @@ export class MissionScene extends Phaser.Scene {
   animateOperation(dt){
     if(!this.openingActive)return;
     this.openingElapsed+=dt;
-    if(!(this.mission.hostageScene&&this.sim.opening[this.openingIndex].phase==='ready')&&this.openingElapsed>=this.sim.opening[this.openingIndex].duration){this.advanceOperation();if(!this.openingActive)return}
+    const step=this.sim.opening[this.openingIndex];
+    if(step.phase==='bank-dispatch'){
+      const audio=this.controller.audio;
+      // Afvent MP3-afslutning. Ved fejl kan spilleren prøve igen eller gå videre.
+      if(this.openingElapsed>=25&&['loading','playing'].includes(audio.dispatchStatus)){
+        audio.stopSpeech();
+        audio.dispatchStatus='unavailable';
+      }
+      this.updateDispatchStatus();
+      if(audio.dispatchStatus==='complete'&&this.openingElapsed>=step.duration)this.advanceOperation();
+    }else if(!(this.mission.hostageScene&&step.phase==='ready')&&this.openingElapsed>=step.duration){
+      this.advanceOperation();
+    }
+    if(!this.openingActive)return;
     this.render();
   }
   renderArrival(){
@@ -184,6 +227,7 @@ export class MissionScene extends Phaser.Scene {
   /** Styr hvilke figurer grafiklaget må vise under fog. */
   actorVisible(v){
     const phase=this.openingActive?this.sim.opening[this.openingIndex]?.phase:null;
+    if(phase==='bank-dispatch')return false;
     if(v.type==='guard')return !!(phase?.startsWith('bank-')||this.sim.visibleToSquad(v.entity));
     if(this.mission.hostageScene&&phase?.startsWith('bank-'))return v.type!=='officer'&&!(v.type==='enemy'&&phase==='bank-normal');
     if(this.openingActive&&this.sim.opening[this.openingIndex]?.phase==='briefing')return v.type!=='officer'&&(this.mission.hostageScene||!this.sim.fogEnabled||this.sim.visibleToSquad(v.entity));return v.type==='officer'||(v.type==='civilian'&&v.entity.state==='evacuating')||this.sim.visibleToSquad(v.entity)||(v.type==='enemy'&&contactStatus(this.sim,'enemy',v.entity).resolved)}

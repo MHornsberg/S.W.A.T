@@ -31,6 +31,7 @@ export class AudioFeedback {
     this.ctx=null;
     this.voiceRun=0;
     this.voicePlayer=null;
+    this.dispatchStatus='idle';
   }
   /** Afspil en simpel effekt via Web Audio, hvis lyd er aktiveret. */
   play(type='click'){
@@ -39,6 +40,53 @@ export class AudioFeedback {
       const osc=c.createOscillator(),gain=c.createGain();osc.type=type==='combat'?'triangle':'sine';osc.frequency.setValueAtTime(type==='combat'?115:type==='success'?520:240,c.currentTime);osc.frequency.exponentialRampToValueAtTime(type==='combat'?48:type==='success'?830:330,c.currentTime+.10);gain.gain.setValueAtTime((type==='combat'?.022:.055)*volume,c.currentTime);gain.gain.exponentialRampToValueAtTime(.001,c.currentTime+.15);osc.connect(gain);gain.connect(c.destination);osc.start();osc.stop(c.currentTime+.2)
     }catch{}
   }
+  /** Start radiooptagelsen direkte i brugerens Deploy-klik.
+   *  Ingen syntetisk stemme ved fejl: vis status og tilbyd genafspilning.
+   */
+  playDispatch() {
+    this.stopSpeech();
+    const settings=this.getSettings();
+    if(settings.muted||settings.speech===false||!Number(settings.volume)){
+      this.dispatchStatus='muted';
+      return;
+    }
+    const run=this.voiceRun;
+    this.dispatchStatus='loading';
+    if(typeof globalThis.Audio!=='function'){
+      this.dispatchStatus='unavailable';
+      return;
+    }
+    try {
+      const player=new Audio(new URL('../assets/voices/bank/dispatch-211.mp3',import.meta.url).href);
+      this.voicePlayer=player;
+      player.volume=Math.max(0,Math.min(1,Number(settings.volume)/100));
+
+      const finish=status=>{
+        if(run!==this.voiceRun||this.voicePlayer!==player)return;
+        player.onended=null;
+        player.onerror=null;
+        player.onplaying=null;
+        this.voicePlayer=null;
+        this.dispatchStatus=status;
+      };
+
+      player.onplaying=()=>{
+        if(run===this.voiceRun&&this.voicePlayer===player)this.dispatchStatus='playing';
+      };
+      player.onended=()=>finish('complete');
+      player.onerror=()=>finish('unavailable');
+
+      // play() skal kaldes synkront, mens browseren accepterer brugerens klik.
+      const playback=player.play();
+      playback?.then?.(()=>{
+        if(run===this.voiceRun&&this.voicePlayer===player)this.dispatchStatus='playing';
+      },error=>finish(error?.name==='NotAllowedError'?'blocked':'unavailable'));
+    }catch(error){
+      this.voicePlayer=null;
+      this.dispatchStatus=error?.name==='NotAllowedError'?'blocked':'unavailable';
+    }
+  }
+
   /** Afspil indspillede replikker i rækkefølge. Øvrige replikker bruger eksisterende TTS. */
   speakDialogue(lines) {
     const settings=this.getSettings();
@@ -110,8 +158,9 @@ export class AudioFeedback {
 
   stopSpeech() {
     this.voiceRun++;
+    this.dispatchStatus='idle';
     if(this.voicePlayer){
-      this.voicePlayer.onended=null;this.voicePlayer.onerror=null;
+      this.voicePlayer.onended=null;this.voicePlayer.onerror=null;this.voicePlayer.onplaying=null;
       this.voicePlayer.pause();this.voicePlayer=null;
     }
     try{globalThis.speechSynthesis?.cancel()}catch{}

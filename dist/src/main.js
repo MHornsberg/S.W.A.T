@@ -21,7 +21,7 @@ const $=s=>document.querySelector(s);
 const htmlText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mark='<span class="mark" aria-hidden="true">TC</span>';
 const top=(right='')=>'<header class="topbar"><div class="brand">'+mark+'TACTICAL COMMAND</div><div class="top-actions">'+right+'</div></header>';
-const bottom='<footer class="bottomline"><span>Morten Hornsberg</span><span>BUILD 0.21.2</span></footer>';
+const bottom='<footer class="bottomline"><span>Morten Hornsberg</span><span>BUILD 0.21.3</span></footer>';
 /** Hovedklasse, der forbinder DOM, Phaser, kampagnesave og missioner. */
 class GameController {
   /** Indlæs settings/save, opret Phaser og vis intro. */
@@ -113,7 +113,19 @@ class GameController {
   }
   openMission(data){
     this.audio.stopSpeech();
-    this.screen='mission';this.root.innerHTML='';this.game.scene.stop('Intro');if(this.activeScene)this.game.scene.stop('Mission');this.game.scene.start('Mission',data);
+    this.screen='mission';
+    this.root.innerHTML='';
+    this.game.scene.stop('Intro');
+    if(this.activeScene)this.game.scene.stop('Mission');
+
+    // Start den lokale optagelse i Deploy-klik, før Phaser indlæser missionen.
+    const mission=scenarioFor(data.scenarioId,data.difficulty)||
+      missionFor(data.campaign.level,data.difficulty,data.campaign.storyHistory);
+    if(mission.hostageScene){
+      this.audio.playDispatch();
+      data={...data,dispatchStarted:true};
+    }
+    this.game.scene.start('Mission',data);
   }
   startCareerAttempt(scene){
     this.career.start(scene.attemptId);this.careerSaved=this.career.save();
