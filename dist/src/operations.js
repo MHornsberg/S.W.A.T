@@ -2,18 +2,24 @@
  * Historie, dispatch, ankomst og debrief er data; figurer og turn engine er uændrede.
  * Alle afstande, sikkerhedsregler og figurer er abstrakte, fiktive spilmekanikker.
  */
+import { BANK_DEMANDS, suspectLine } from './scenarios/bank-hostages/dialogue.js';
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function openingFor(mission){
- if(mission.hostageScene)return [
+ if(mission.hostageScene){
+  const order=suspectLine('order');
+  const demand=suspectLine(BANK_DEMANDS[0].opening);
+  return [
   {phase:'bank-dispatch',title:'DISPATCH · 211 · CODE PURPLE',text:'All units in the vicinity, a 211 in progress. Be advised. We need all vehicles to Ashport Central Bank for a 211 and Code Purple.',duration:14},
   {phase:'bank-normal',title:'Ashport Central Bank',text:'Customers and bank staff are going about their day.',duration:2.5},
   {phase:'bank-robbery',title:'Robbery in progress',text:'Masked robbers enter the fictional bank. The normal scene is interrupted.',duration:4.5},
   {phase:'bank-incident',title:'Shots fired',text:'The bank guard is injured and falls to the floor.',duration:2},
-  {phase:'bank-hostages',title:'Everyone on the floor!',text:'Everybody down! Arms out to your sides! Stay down!',duration:4},
+  {phase:'bank-hostages',title:'Everyone on the floor!',text:order.text,voice:order,duration:4},
+  {phase:'bank-demand',title:'BANK CONTACT · FIRST DEMANDS',text:demand.text,voice:demand,duration:5},
   {phase:'bank-confirmed',title:'COMMAND · 15 confirmed',text:'Fifteen hostages confirmed. Civilian protection is the primary objective.',duration:4},
   {phase:'arrival',title:'SWAT unit on scene',text:'Command, SWAT on scene. Awaiting deployment.',duration:6.5},
   {phase:'ready',title:'Briefing · protect all fifteen hostages',text:'All fifteen hostages must be evacuated. Resolve the incident. Continue when ready.',duration:2.5}
  ];
+ }
  return [
   {phase:'briefing',title:mission.hostageScene?'Hostage crisis · live report':'SWAT mission briefing',text:(mission.story||mission.brief)+' '+mission.lead,duration:mission.hostageScene?10:7},
   {phase:'arrival',title:'SWAT unit on scene',text:mission.district+' · Your team is deploying from its transport.',duration:6.5},

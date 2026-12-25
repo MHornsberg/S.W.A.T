@@ -74,16 +74,17 @@ export class MissionScene extends Phaser.Scene {
     });
     this.openingIndex=0;this.openingElapsed=0;this.openingActive=true;
     const overlay=document.createElement('section');overlay.className='operation-opening';overlay.setAttribute('aria-label','Operation introduction');
-    overlay.innerHTML='<div class="opening-progress"></div><h2></h2><p></p><small class="dispatch-status" role="status" hidden></small><div class="opening-actions"><button class="ghost">Skip intro</button><button class="ghost dispatch-replay" hidden>Replay dispatch</button><button class="primary">Continue</button></div>';
+    overlay.innerHTML='<div class="opening-progress"></div><h2></h2><p></p><small class="dispatch-status" role="status" hidden></small><div class="opening-actions"><button class="ghost">Skip intro</button><button class="ghost dispatch-replay" hidden>Replay voice</button><button class="primary">Continue</button></div>';
     this.controller.root.append(overlay);this.openingOverlay=overlay;this.controller.root.querySelector('#tactical-hud')?.setAttribute('inert','');this.controller.root.querySelector('#tactical-hud')?.classList.add('intro-hud');
     overlay.querySelector('.ghost').onclick=()=>this.finishOperation();
     if(this.mission.hostageScene)overlay.querySelector('.ghost').hidden=true;
     overlay.querySelector('.primary').onclick=()=>this.advanceOperation();
     overlay.querySelector('.dispatch-replay').onclick=()=>{
       const step=this.sim.opening[this.openingIndex];
-      if(step?.phase!=='bank-dispatch')return;
+      if(!step||(!step.voice&&step.phase!=='bank-dispatch'))return;
       this.openingElapsed=0;
-      this.controller.audio.playDispatch();
+      if(step.phase==='bank-dispatch')this.controller.audio.playDispatch();
+      else this.controller.audio.playOpeningVoice(step.voice);
       this.updateDispatchStatus();
     };
     this.showOpeningStep();
@@ -95,8 +96,9 @@ export class MissionScene extends Phaser.Scene {
     this.openingOverlay.querySelector('.opening-progress').style.width=((this.openingIndex+1)/this.sim.opening.length*100)+'%';
     const bankStage=step.phase.startsWith('bank-');
     if(this.mission.hostageScene){const button=this.openingOverlay.querySelector('.primary');button.disabled=step.phase!=='ready';button.textContent=step.phase==='ready'?'Continue':'Scene playing…';}
-    this.openingOverlay.querySelector('.dispatch-replay').hidden=step.phase!=='bank-dispatch';
-    this.openingOverlay.querySelector('.dispatch-status').hidden=step.phase!=='bank-dispatch';
+    const voiced=step.phase==='bank-dispatch'||!!step.voice;
+    this.openingOverlay.querySelector('.dispatch-replay').hidden=!voiced;
+    this.openingOverlay.querySelector('.dispatch-status').hidden=!voiced;
     if(step.phase==='bank-incident')this.controller.audio.play('combat');
     if(step.phase==='bank-dispatch'){
       // Direkte scene-start kan forekomme uden Deploy-knappen.
@@ -105,6 +107,9 @@ export class MissionScene extends Phaser.Scene {
         this.dispatchStarted=true;
         this.controller.audio.playDispatch();
       }
+      this.updateDispatchStatus();
+    }else if(step.voice){
+      this.controller.audio.playOpeningVoice(step.voice);
       this.updateDispatchStatus();
     }
     if(step.phase==='briefing'||bankStage){
@@ -124,24 +129,26 @@ export class MissionScene extends Phaser.Scene {
   updateDispatchStatus(){
     const status=this.controller.audio.dispatchStatus;
     const messages={
-      idle:'Radio playback has not started. Select Replay dispatch.',
-      loading:'Connecting to dispatch…',
-      playing:'Dispatch radio playing…',
-      complete:'Dispatch received.',
-      muted:'Radio audio disabled in Settings.',
-      blocked:'Browser blocked playback. Select Replay dispatch.',
-      unavailable:'Radio recording could not be played. Select Replay dispatch.'
+      idle:'Voice playback has not started. Select Replay voice.',
+      loading:'Loading recording…',
+      playing:'Voice playing…',
+      complete:'Recording finished.',
+      muted:'Voice audio disabled in Settings.',
+      blocked:'Browser blocked playback. Select Replay voice.',
+      unavailable:'Recording could not be played. Select Replay voice.',
+      missing:'No matching voice recording. Read the text or replace the MP3.'
     };
     const label=this.openingOverlay.querySelector('.dispatch-status');
     if(label.textContent!==messages[status])label.textContent=messages[status]||messages.idle;
 
-    const failed=['idle','muted','blocked','unavailable'].includes(status);
+    const failed=['idle','muted','blocked','unavailable','missing'].includes(status);
     const button=this.openingOverlay.querySelector('.primary');
     button.disabled=!failed;
     button.textContent=failed?'Continue without audio':'Scene playing…';
   }
   advanceOperation(){
-    if(this.sim.opening[this.openingIndex]?.phase==='bank-dispatch')this.controller.audio.stopSpeech();
+    const previous=this.sim.opening[this.openingIndex];
+    if(previous?.phase==='bank-dispatch'||previous?.voice)this.controller.audio.stopSpeech();
     this.openingIndex++;this.openingElapsed=0;this.showOpeningStep();
   }
   finishOperation(){if(!this.openingActive)return;this.openingActive=false;this.controller.startCareerAttempt(this);if(this.previousZoom){this.cameras.main.setZoom(this.previousZoom);this.previousZoom=null;}this.openingOverlay?.remove();this.controller.root.querySelector('#tactical-hud')?.removeAttribute('inert');this.controller.root.querySelector('#tactical-hud')?.classList.remove('intro-hud');this.fogRevision=-1;this.focusUnit();this.controller.updateMission(this);this.render();}
@@ -149,7 +156,7 @@ export class MissionScene extends Phaser.Scene {
     if(!this.openingActive)return;
     this.openingElapsed+=dt;
     const step=this.sim.opening[this.openingIndex];
-    if(step.phase==='bank-dispatch'){
+    if(step.phase==='bank-dispatch'||step.voice){
       const audio=this.controller.audio;
       // Afvent MP3-afslutning. Ved fejl kan spilleren prøve igen eller gå videre.
       if(this.openingElapsed>=25&&['loading','playing'].includes(audio.dispatchStatus)){

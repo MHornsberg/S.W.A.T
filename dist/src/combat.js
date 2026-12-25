@@ -257,7 +257,7 @@ export class MissionSimulation {
       amount=Math.min(amount,interactive?(u.officer.skill===1?44:40):(u.officer.skill===1?38:26));
     }
     const before=e.resolve;e.resolve=Math.max(0,e.resolve-Math.round(amount*(1+u.modifiers.negotiationBonus)));this.award(u,'negotiation',Math.max(1,(before-e.resolve)/5));u.lastActionAt=this.time;if(e.resolve<=0)this.surrender(e,u,'negotiation');
-    if(this.mission.hostageScene)handleDialogueResult(this,e,before-e.resolve,'dialogue-'+e.id+'-'+e.lastDialogueWindow);
+    if(this.mission.hostageScene)handleDialogueResult(this,e,before-e.resolve,'dialogue-'+e.id+'-'+e.lastDialogueWindow,interactive);
     if(this.mission.hostageScene&&e.state==='hostile')this.report('Suspect '+e.id+' refuses surrender · resolve '+e.resolve+'/'+e.maxResolve+'.');
     return true}
   /** Aktivér betjentens specialevne med cooldown. */

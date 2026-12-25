@@ -4435,3 +4435,42 @@ input:focus-visible {
     white-space: normal;
     text-align: left;
 }
+
+/* Krav og samtalehistorik for bankens forhandling. */
+.bank-demand {
+    border-left: 3px solid #d5ab61;
+}
+
+.dialogue-state {
+    color: #b7c8d1;
+    font-size: 0.88rem;
+}
+
+.dialogue-history {
+    max-height: 180px;
+    overflow-y: auto;
+    margin: 8px 0;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+
+.dialogue-history summary {
+    cursor: pointer;
+}
+
+.dialogue-history-row {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+}
+
+.dialogue-history-row p {
+    margin: 4px 0;
+}
+
+.bank-voice-status {
+    min-height: 1.2em;
+    color: #b7c8d1;
+    font-size: 0.85rem;
+}

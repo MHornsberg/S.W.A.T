@@ -87,6 +87,83 @@ export class AudioFeedback {
     }
   }
 
+  /**
+   * Bankdialog: brug kun den optagelse, der svarer til den viste tekst.
+   * Ved en redigeret eller manglende MP3 afspilles ikke en robotstemme.
+   */
+  playBankDialogue(lines, onStatus=()=>{}) {
+    this.stopSpeech();
+    const settings=this.getSettings();
+    if(settings.muted||settings.speech===false||!Number(settings.volume)){
+      onStatus('muted');
+      return false;
+    }
+    const run=this.voiceRun;
+    let problem=null;
+    const notify=status=>{
+      if(run===this.voiceRun)onStatus(status);
+    };
+    const next=index=>{
+      if(run!==this.voiceRun)return;
+      if(index>=lines.length){
+        notify(problem||'complete');
+        return;
+      }
+
+      const line=lines[index];
+      const filename=line.audio;
+      // Filnavnet er lokalt i bankens lydmappe; undgå eksterne URL'er.
+      if(!filename||!(/^[a-zA-Z0-9_.-]+\.mp3$/i.test(filename))||
+          line.text!==line.recordedText||typeof globalThis.Audio!=='function'){
+        problem='missing';
+        next(index+1);
+        return;
+      }
+
+      notify('loading');
+      let player;
+      let settled=false;
+      const finish=status=>{
+        if(settled||run!==this.voiceRun)return;
+        settled=true;
+        if(player){
+          player.onended=null;
+          player.onerror=null;
+          player.onplaying=null;
+          if(this.voicePlayer===player)this.voicePlayer=null;
+        }
+        if(status==='blocked'){
+          notify('blocked');
+          return;
+        }
+        if(status==='missing')problem='missing';
+        next(index+1);
+      };
+
+      try {
+        player=new Audio(new URL('../assets/voices/bank/'+filename,import.meta.url).href);
+        this.voicePlayer=player;
+        player.volume=Math.max(0,Math.min(1,Number(settings.volume)/100));
+        player.onplaying=()=>notify('playing');
+        player.onended=()=>finish('complete');
+        player.onerror=()=>finish('missing');
+        const playback=player.play();
+        playback?.then?.(()=>{
+          if(!settled)notify('playing');
+        },error=>finish(error?.name==='NotAllowedError'?'blocked':'missing'));
+      }catch(error){
+        finish(error?.name==='NotAllowedError'?'blocked':'missing');
+      }
+    };
+    next(0);
+    return true;
+  }
+
+  /** Brug samme statusindikator for bankens indtalte introscener. */
+  playOpeningVoice(line){
+    return this.playBankDialogue([line],status=>{this.dispatchStatus=status});
+  }
+
   /** Afspil indspillede replikker i rækkefølge. Øvrige replikker bruger eksisterende TTS. */
   speakDialogue(lines) {
     const settings=this.getSettings();

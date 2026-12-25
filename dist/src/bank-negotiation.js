@@ -1,5 +1,6 @@
 /** Fiktive, deterministiske dialogudfald. Ingen virkelige procedurer. */
 import { CAREER_POINTS } from './career.js';
+import { BANK_DEMANDS, officerLine, suspectLine } from './scenarios/bank-hostages/dialogue.js';
 
 export const BANK_BALANCE = Object.freeze({ meaningfulProgress: 35, failuresToCritical: 2 });
 
@@ -15,6 +16,16 @@ export function initBankNegotiation(sim, seed = null) {
     sim.dialogueHistory = [];
     sim.dialogueOffers = new Map();
     sim.dialogueRandomState = (seed ?? Math.floor(Math.random() * 0x100000000)) >>> 0;
+    sim.bankDemand = BANK_DEMANDS[Math.floor(dialogueRandom(sim) * BANK_DEMANDS.length)];
+    sim.bankTrust = new Map();
+
+    // Samme krav i intro, forhandlingsvindue og alle efterfølgende runder.
+    const demandVoice = suspectLine(sim.bankDemand.opening);
+    const step = sim.opening.find(item => item.phase === 'bank-demand');
+    if (step) {
+        step.text = demandVoice.text;
+        step.voice = demandVoice;
+    }
 }
 
 function notice(sim, title, detail) {
@@ -52,13 +63,18 @@ export function deescalate(sim, message) {
     return true;
 }
 
-export function handleDialogueResult(sim, enemy, progress, actionId) {
+export function handleDialogueResult(sim, enemy, progress, actionId, interactive = false) {
     if (!sim.mission.hostageScene || sim.result || sim.lastResolvedNegotiationId === actionId) return;
     sim.lastResolvedNegotiationId = actionId;
-    if (enemy.state === 'surrendered' || progress >= BANK_BALANCE.meaningfulProgress) {
+    const threshold = interactive ? 20 : BANK_BALANCE.meaningfulProgress;
+    if (enemy.state === 'surrendered' || progress >= threshold) {
         deescalate(sim, 'Command, dialogue is making progress. Continue resolving the crisis.');
         return;
     }
+    // Et rimeligt, men utilstrækkeligt svar giver en samtale videre,
+    // uden automatisk at tælle som en mislykket forhandling.
+    if (interactive && progress >= 10) return;
+
     sim.failedNegotiationsInRow++;
     const held = sim.civilians.filter(c => sim.hostageStatus(c) === 'held');
     if (sim.failedNegotiationsInRow < BANK_BALANCE.failuresToCritical) {
@@ -103,16 +119,19 @@ export function evaluateCriticalThreat(sim) {
     return sim.loseCivilian(hostage, 'Hostage lost after the critical threat remained unresolved.');
 }
 
-/** Fiktive svar og replikker; kvaliteten trækkes på ny for hver dialogrunde. */
-const DIALOGUE_LINES = Object.freeze([
-    { id: 'release', text: 'Release the hostages, then we can negotiate.', follow: 'Show us that you are willing to cooperate. Release one person.', critical: 'No one else needs to get hurt. Let one person go.', refusal: 'No. No hostages. Give us what we demand, and maybe we will release someone.' },
-    { id: 'listen', text: 'Tell me what you need. I am listening.', follow: 'I heard what you said. What is keeping us from reaching an agreement?', critical: 'I hear your frustration. Tell me what you want to say.', refusal: 'We have told you what we want. You are not listening.' },
-    { id: 'safety', text: 'We want everyone to be safe. Can we agree on that?', follow: 'There are people waiting for news. Can you tell us they are unharmed?', critical: 'Please keep the people inside safe while we talk.', refusal: 'Do not tell us what to do. We are not agreeing to anything yet.' },
-    { id: 'time', text: 'Let us keep talking before anyone makes another decision.', follow: 'We are still here. Let us continue this conversation.', critical: 'Wait. Do not end this conversation. We can still talk.', refusal: 'We are tired of waiting. We need an answer now.' },
-    { id: 'terms', text: 'There is no agreement yet. We can discuss your demands.', follow: 'We have not reached an agreement. What can we discuss next?', critical: 'We have not agreed to your demands, but the conversation is not over.', refusal: 'Then there is nothing to discuss until you take our demands seriously.' }
-]);
+/**
+ * De fem dialoghandlinger vurderes efter det konkrete krav, tillid,
+ * anspændthed og tidligere replikker. Tilfældighed justerer kun resultatet.
+ * Alle værdier er fiktive spilbalanceværdier.
+ */
+const CHOICES = ['release', 'listen', 'safety', 'time', 'terms'];
 
-// En separat tilfældighedskilde holder kampens eksisterende tilfældighed uændret.
+const BASE_POINTS = {
+    cash:    { release: 4, listen: 11, safety: 12, time: -3, terms: 18 },
+    safety:  { release: 6, listen: 11, safety: 19, time: -3, terms: 13 },
+    medical: { release: 3, listen: 18, safety: 14, time: -3, terms: 12 }
+};
+
 function dialogueRandom(sim) {
     sim.dialogueRandomState = (Math.imul(sim.dialogueRandomState, 1664525) + 1013904223) >>> 0;
     return sim.dialogueRandomState / 0x100000000;
@@ -127,68 +146,172 @@ function shuffle(sim, values) {
     return result;
 }
 
-/** Tilbuddet er fast for kontakten i denne runde, også ved genåbning af menuen. */
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+function contactHistory(sim, contact) {
+    return sim.dialogueHistory.filter(item => item.contactId === contact.id);
+}
+
+function choiceScore(sim, contact, id, history) {
+    const trust = sim.bankTrust.get(contact.id) || 0;
+    const previous = history.at(-1);
+    let points = BASE_POINTS[sim.bankDemand.id][id];
+
+    // Samtalen udvikler sig: anerkendelse kan åbne muligheden for en frigivelse.
+    if (id === 'release' && trust >= 12) points += 11;
+    if (id === 'release' && trust >= 26) points += 3;
+    if (id === 'release' && !sim.civilians.some(c =>
+        c.guardId === contact.id && sim.hostageStatus(c) === 'held')) points -= 8;
+
+    if (sim.negotiationState !== 'calm') {
+        if (id === 'safety') points += 5;
+        if (id === 'listen') points += 4;
+        if (id === 'terms') points += 2;
+        if (id === 'release' && trust < 12) points -= 6;
+        if (id === 'time') points -= 3;
+    }
+
+    // Gentagelser fører ikke til samme gode udfald runde efter runde.
+    const recent = history.slice(-3).filter(item => item.optionId === id).length;
+    points -= recent * 5;
+    if (previous?.optionId === id) points -= 5;
+
+    if (id === 'time' && previous?.points < 0 && sim.negotiationState !== 'calm') {
+        points += 8;
+    }
+
+    // Lille variation – ordene er vigtigere end et tilfældigt pointlotteri.
+    points += Math.floor(dialogueRandom(sim) * 7) - 3;
+    return clamp(points, -12, 20);
+}
+
+/** Fast tilbud pr. kontakt og runde. Genåbning ændrer ikke point eller ordlyd. */
 export function bankDialogueOffer(sim, contact) {
     if (!sim.mission.hostageScene || sim.result || contact?.state !== 'hostile') return null;
     const key = `${sim.round}:${contact.id}`;
     if (!sim.dialogueOffers.has(key)) {
-        const scores = shuffle(sim, [-5, 3, 10, 15, 20]);
-        const previous = [...sim.dialogueHistory].reverse().find(item => item.contactId === contact.id);
-        const options = shuffle(sim, DIALOGUE_LINES.map((line, i) => ({
-            id: line.id,
-            text: sim.negotiationState === 'critical' ? line.critical : previous ? line.follow : line.text,
-            refusal: line.refusal,
-            points: scores[i] + Math.floor(dialogueRandom(sim) * 3) - 1
-        })));
+        const history = contactHistory(sim, contact);
+        const previous = history.at(-1);
+        const stage = sim.negotiationState === 'critical' ? 'critical' : previous ? 'follow' : 'initial';
+        const demandVoice = suspectLine(sim.bankDemand.opening);
+        const promptVoices = previous?.replyVoices || [demandVoice];
+        const usedScores = new Set();
+
+        const options = shuffle(sim, CHOICES.map(id => {
+            const voice = officerLine(id === 'terms' ? sim.bankDemand.answer : id, stage);
+            let points = choiceScore(sim, contact, id, history);
+            while (usedScores.has(points)) points--;
+            usedScores.add(points);
+            return { id, text: voice.text, voice, points };
+        }));
+
         sim.dialogueOffers.set(key, {
-            key, contactId: contact.id, round: sim.round,
-            prompt: previous?.reply || 'We are not releasing anyone until you listen to our demands.',
+            key,
+            contactId: contact.id,
+            round: sim.round,
+            demandId: sim.bankDemand.id,
+            demandTitle: sim.bankDemand.title,
+            demandText: demandVoice.text,
+            prompt: promptVoices.map(line => line.text).join(' '),
+            promptVoices,
+            trust: sim.bankTrust.get(contact.id) || 0,
             options
         });
     }
     return sim.dialogueOffers.get(key);
 }
 
-/** Én valgt replik bliver afregnet ved Execute Turn, ikke mens menuen læses. */
+/** Svar afhænger af spillerens konkrete valg og udviklingen i samtalen. */
+function pickReply(sim, contact, option, points, trustBefore, previous) {
+    if (contact.state === 'surrendered') return [suspectLine('surrender')];
+
+    const held = sim.civilians.find(c => c.guardId === contact.id && sim.hostageStatus(c) === 'held');
+    const good = points >= 10;
+    let reply;
+
+    if (previous?.optionId === option.id && points < 10) {
+        reply = 'repeat';
+    } else {
+        switch (option.id) {
+            case 'release':
+                if (!held) {
+                    reply = 'releaseNone';
+                } else if (good && trustBefore >= 12) {
+                    held.guardId = null;
+                    refreshThreat(sim);
+                    reply = 'releaseOne';
+                } else {
+                    reply = 'releaseNo';
+                }
+                break;
+            case 'listen':
+                // Et spørgsmål om krav skal faktisk besvares med kravet.
+                reply = !previous ? sim.bankDemand.reminder : good ? 'listenYes' : 'listenNo';
+                break;
+            case 'safety':
+                reply = good ? 'safetyYes' : 'safetyNo';
+                break;
+            case 'time':
+                reply = good ? 'timeYes' : 'timeNo';
+                break;
+            case 'terms':
+                reply = good ? 'termsYes' : sim.bankDemand.reminder;
+                break;
+            default:
+                reply = 'termsNo';
+        }
+    }
+
+    const voices = [suspectLine(reply)];
+    if (sim.negotiationState === 'critical') voices.push(suspectLine('warning'));
+    return voices;
+}
+
+/** Kun Execute Turn ændrer tillid, point, modstand og konsekvenser. */
 export function executeBankDialogue(sim, contact, officer, optionId) {
     const offer = bankDialogueOffer(sim, contact);
     const option = offer?.options.find(item => item.id === optionId);
     if (!option || contact.lastDialogueWindow === sim.round) return null;
-    const points = option.points + (officer.officer.skill === 1 ? 3 : 0);
-    const progress = Math.max(0, points * 2);
-    const before = contact.resolve;
+
+    const history = contactHistory(sim, contact);
+    const previous = history.at(-1);
+    const trustBefore = sim.bankTrust.get(contact.id) || 0;
+    const bonus = officer.officer.skill === 1 && option.points > 0 ? 3 : 0;
+    const points = option.points + bonus;
+    const progress = Math.max(0, Math.round(points * 1.8));
     const noticeBefore = sim.eventNotice;
+
     if (!sim.persuade(contact, officer, progress, true)) return null;
     sim.dialogueScore += points;
-    let reply;
-    if (contact.state === 'surrendered') {
-        reply = 'All right. I surrender. I will not hold anyone any longer.';
-    } else if (sim.negotiationState === 'critical') {
-        reply = option.refusal + ' We are losing patience. A hostage is at risk.';
-    } else if (contact.resolve === before || points < 8) {
-        reply = option.refusal;
-    } else if (points >= 18) {
-        const held = sim.civilians.find(c => c.guardId === contact.id && sim.hostageStatus(c) === 'held');
-        if (held && points >= 20 && dialogueRandom(sim) < .25) {
-            held.guardId = null;
-            refreshThreat(sim);
-            reply = 'We will release one person. We are not surrendering yet.';
-        } else {
-            reply = 'We are listening. We may be willing to release someone, but we are not surrendering yet.';
-        }
-    } else {
-        reply = 'Maybe. Keep talking. We need a better answer before we agree.';
-    }
+    const trust = clamp(trustBefore + points, 0, 100);
+    sim.bankTrust.set(contact.id, trust);
+
+    const replyVoices = pickReply(sim, contact, option, points, trustBefore, previous);
+    const reply = replyVoices.map(line => line.text).join(' ');
     const exchange = {
-        round: sim.round, contactId: contact.id, officer: officer.officer.name,
-        line: option.text, reply, points, total: sim.dialogueScore,
-        resolve: contact.resolve, maxResolve: contact.maxResolve,
-        state: sim.negotiationState, surrendered: contact.state === 'surrendered'
+        round: sim.round,
+        contactId: contact.id,
+        demandId: sim.bankDemand.id,
+        demandTitle: sim.bankDemand.title,
+        officer: officer.officer.name,
+        optionId: option.id,
+        line: option.text,
+        officerVoice: option.voice,
+        reply,
+        replyVoices,
+        points,
+        total: sim.dialogueScore,
+        trust,
+        resolve: contact.resolve,
+        maxResolve: contact.maxResolve,
+        state: sim.negotiationState,
+        surrendered: contact.state === 'surrendered'
     };
     sim.dialogueHistory.push(exchange);
+
     if (sim.eventNotice === noticeBefore && sim.negotiationState !== 'critical') {
         sim.eventNotice = { title: 'Bank dialogue', detail: reply, round: sim.round };
-        sim.eventHistory.push({...sim.eventNotice});
+        sim.eventHistory.push({ ...sim.eventNotice });
         sim.report(reply);
     }
     return exchange;

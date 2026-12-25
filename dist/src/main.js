@@ -21,7 +21,7 @@ const $=s=>document.querySelector(s);
 const htmlText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mark='<span class="mark" aria-hidden="true">TC</span>';
 const top=(right='')=>'<header class="topbar"><div class="brand">'+mark+'TACTICAL COMMAND</div><div class="top-actions">'+right+'</div></header>';
-const bottom='<footer class="bottomline"><span>Morten Hornsberg</span><span>BUILD 0.21.3</span></footer>';
+const bottom='<footer class="bottomline"><span>Morten Hornsberg</span><span>BUILD 0.22.0</span></footer>';
 /** Hovedklasse, der forbinder DOM, Phaser, kampagnesave og missioner. */
 class GameController {
   /** Indlæs settings/save, opret Phaser og vis intro. */
@@ -278,14 +278,7 @@ class GameController {
       this.bind('bank-dialogue-order',planDialogue);
     }
     this.bind('field-door',()=>scene.setMode(scene.mode==='door'?'auto':'door'));this.bind('field-team',()=>scene.focusUnit());this.bind('field-scene',()=>scene.focusIncident());this.bind('field-minus',()=>scene.zoomBy(-.15));this.bind('field-plus',()=>scene.zoomBy(.15));
-    this.bind('respond-demand',()=>{
-      if(scene.openingActive||scene.paused||scene.finished||!scene.activeUnit)return;
-      scene.group=false;
-      if(scene.sim.order(scene.activeUnit.id,'respond',null)){
-        this.updateMission(scene);
-        this.audio.play('success');
-      }
-    });
+    this.bind('respond-demand',()=>this.openBankDialogue(scene));
     this.bind('pause',()=>{this.toggleMissionMenu(false);this.pauseMission(scene)});this.bind('execute-turn',()=>{this.toggleMissionMenu(false);scene.executeTurn()});
     this.bind('mission-menu-toggle',()=>this.toggleMissionMenu());
     this.bind('close-mission-menu',()=>this.toggleMissionMenu(false));
@@ -307,7 +300,34 @@ class GameController {
     document.querySelectorAll('[data-civilian]').forEach(b=>b.onclick=()=>{scene.target('civilian',Number(b.dataset.civilian));this.toggleMissionMenu(false)});
     this.updateMission(scene)
   }
-  /** Fem valgmuligheder; point og udfald vises først efter Execute Turn. */
+  /** Afspil kun matchende indtalte replikker, og fortæl spilleren ved lydfejl. */
+  playBankVoices(lines){
+    const status=$('#bank-voice-status');
+    const messages={
+      loading:'Loading voices…',
+      playing:'Voice playing…',
+      complete:'',
+      muted:'Voices are disabled in Settings.',
+      blocked:'Playback blocked. Select Replay voice.',
+      missing:'No matching recording for a line. Text is still available.'
+    };
+    this.audio.playBankDialogue(lines,state=>{
+      if(status)status.textContent=messages[state]||'';
+    });
+  }
+
+  /** Samtalen kan genlæses, men hver replik afregnes kun én gang. */
+  bankHistory(sim,contactId){
+    const items=sim.dialogueHistory.filter(item=>item.contactId===contactId);
+    if(!items.length)return '';
+    return '<details class="dialogue-history"><summary>Conversation history ('+items.length+')</summary>'+
+      items.map(item=>'<div class="dialogue-history-row"><small>Round '+item.round+'</small>'+
+        '<p><b>'+htmlText(item.officer)+':</b> '+htmlText(item.line)+'</p>'+
+        '<p><b>Bank suspect:</b> '+htmlText(item.reply)+'</p></div>').join('')+
+      '</details>';
+  }
+
+  /** Fem reelle valg. Se bankens krav og den seneste reaktion før beslutningen. */
   openBankDialogue(scene, contactId=null) {
     if(scene.openingActive||scene.paused||scene.finished||!scene.activeUnit||scene.activeUnit.hp<=0) return;
     const sim=scene.sim, officer=scene.activeUnit, offer=sim.getDialogueOffer(contactId);
@@ -322,13 +342,19 @@ class GameController {
     scene.paused=true;
     this.toggleMissionMenu(false);
     this.updateMission(scene);
-    this.modal('<div class="kicker">NEGOTIATION · ROUND '+sim.round+'</div>'+ 
-      '<h2>Choose your response</h2><p>'+htmlText(officer.officer.name)+' · Dialogue score '+sim.dialogueScore+'</p>'+ 
-      '<div class="dialogue-bubble"><strong>Bank suspect</strong><p>'+htmlText(offer.prompt)+'</p></div>'+ 
+
+    const latest=offer.prompt===offer.demandText?'':'<div class="dialogue-bubble"><strong>Latest suspect reply</strong><p>'+htmlText(offer.prompt)+'</p></div>';
+    this.modal('<div class="kicker">NEGOTIATION · ROUND '+sim.round+'</div>'+
+      '<h2>Choose your response</h2><p>'+htmlText(officer.officer.name)+' · Dialogue score '+sim.dialogueScore+'</p>'+
+      '<div class="dialogue-bubble bank-demand"><strong>Current demand · '+htmlText(offer.demandTitle)+'</strong><p>'+htmlText(offer.demandText)+'</p></div>'+
+      latest+
+      '<p class="dialogue-state">Trust '+offer.trust+'/100 · '+htmlText(sim.negotiationState.toUpperCase())+'</p>'+
+      this.bankHistory(sim,offer.contactId)+
       '<div class="dialogue-options">'+offer.options.map((option,i)=>
-        '<button class="ghost" id="dialogue-option-'+i+'">'+htmlText(option.text)+'</button>').join('')+'</div>'+ 
-      '<button class="ghost" id="replay-dialogue">Play voice</button><button class="ghost" id="cancel-dialogue">Cancel</button>');
-    const speak=()=>this.audio.speakDialogue([{speaker:'suspect',text:offer.prompt}]);
+        '<button class="ghost" id="dialogue-option-'+i+'">'+htmlText(option.text)+'</button>').join('')+'</div>'+
+      '<p class="bank-voice-status" id="bank-voice-status" role="status"></p>'+
+      '<button class="ghost" id="replay-dialogue">Replay voice</button><button class="ghost" id="cancel-dialogue">Cancel</button>');
+    const speak=()=>this.playBankVoices(offer.promptVoices);
     speak();
     this.bind('replay-dialogue',speak);
     this.bind('cancel-dialogue',()=>{this.audio.stopSpeech();scene.paused=false;this.closeModal();this.updateMission(scene)});
@@ -338,21 +364,21 @@ class GameController {
     }));
   }
 
-  /** Vis den afregnede samtale og stop turen, indtil spilleren er klar. */
+  /** Vis både den valgte replik og bankens konkrete reaktion. */
   presentBankDialogue(scene, exchange) {
     scene.paused=true;
     const sign=exchange.points>0?'+':'';
     this.updateMission(scene);
-    this.modal('<div class="kicker">NEGOTIATION · ROUND '+exchange.round+'</div><h2>Bank response</h2>'+ 
-      '<div class="dialogue-bubble"><strong>'+htmlText(exchange.officer)+'</strong><p>'+htmlText(exchange.line)+'</p></div>'+ 
-      '<div class="dialogue-bubble"><strong>Bank suspect</strong><p>'+htmlText(exchange.reply)+'</p></div>'+ 
-      '<p><b>Dialogue points: '+sign+exchange.points+' · Total: '+exchange.total+'</b></p>'+ 
-      '<p>Resolve: '+exchange.resolve+'/'+exchange.maxResolve+' · '+htmlText(exchange.state.toUpperCase())+'</p>'+ 
-      '<button class="ghost" id="replay-dialogue">Replay dialogue</button>'+ 
+    this.modal('<div class="kicker">NEGOTIATION · ROUND '+exchange.round+'</div><h2>Bank response</h2>'+
+      '<p>Current demand: '+htmlText(exchange.demandTitle)+'</p>'+
+      '<div class="dialogue-bubble"><strong>'+htmlText(exchange.officer)+'</strong><p>'+htmlText(exchange.line)+'</p></div>'+
+      '<div class="dialogue-bubble"><strong>Bank suspect</strong><p>'+htmlText(exchange.reply)+'</p></div>'+
+      '<p><b>Dialogue points: '+sign+exchange.points+' · Total: '+exchange.total+'</b></p>'+
+      '<p>Trust '+exchange.trust+'/100 · Resolve '+exchange.resolve+'/'+exchange.maxResolve+' · '+htmlText(exchange.state.toUpperCase())+'</p>'+
+      '<p class="bank-voice-status" id="bank-voice-status" role="status"></p>'+
+      '<button class="ghost" id="replay-dialogue">Replay dialogue</button>'+
       '<button class="primary" id="continue-dialogue-turn">Continue turn</button>');
-    const speak=()=>this.audio.speakDialogue([
-      {speaker:'officer',text:exchange.line},{speaker:'suspect',text:exchange.reply}
-    ]);
+    const speak=()=>this.playBankVoices([exchange.officerVoice,...exchange.replyVoices]);
     speak();
     this.bind('replay-dialogue',speak);
     this.bind('continue-dialogue-turn',()=>{
@@ -433,11 +459,9 @@ class GameController {
       }
       const response=$('#respond-demand');
       if(response){
-        const assigned=[...sim.plans].find(([,plan])=>plan.type==='respond');
-        const own=assigned?.[0]===u?.id;
         response.hidden=sim.negotiationState==='calm'||!!sim.result;
-        response.disabled=!planning||scene.openingActive||scene.paused||scene.finished||!u||u.hp<=0||!!assigned&&!own;
-        response.textContent=own?'Response planned':assigned?'Response already assigned':'Respond to demand';
+        response.disabled=!planning||scene.openingActive||scene.paused||scene.finished||!u||u.hp<=0||!dialogue||!!assignedDialogue;
+        response.textContent=ownDialogue?'Response planned':'Choose crisis response';
       }
       $('#hostage-ledger').classList.toggle('critical',sim.negotiationState==='critical');
       $('#hostage-slots').innerHTML=states.map((x,i)=>'<i class="'+(sim.civilians[i].state==='lost'?'lost':sim.civilians[i].atRisk&&x.visible?'risk':x.state==='safe'?'safe':x.state==='evacuating'?'escort':x.visible?'seen':'unknown')+'" aria-label="Hostage '+(i+1)+' · '+x.label+'"></i>').join('');
