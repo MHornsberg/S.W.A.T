@@ -2,7 +2,7 @@
 
 **spil spillet her: https://mhornsberg.github.io/S.W.A.T/
 
-**Version 0.20.2** · Browserbaseret taktisk strategispil · JavaScript og Phaser 3.90.0
+**Version 0.21.3** · Browserbaseret taktisk strategispil · JavaScript og Phaser 3.90.0
 
 **Koncept, design og udvikling:** Morten Hornsberg (MHornsberg)
 
