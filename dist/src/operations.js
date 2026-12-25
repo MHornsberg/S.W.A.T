@@ -9,7 +9,7 @@ export function openingFor(mission){
   {phase:'bank-robbery',title:'Robbery in progress',text:'Masked robbers enter the fictional bank. The normal scene is interrupted.',duration:4.5},
   {phase:'bank-incident',title:'Shots fired',text:'The bank guard is injured and falls to the floor.',duration:2},
   {phase:'bank-hostages',title:'Everyone on the floor!',text:'Everybody down! Arms out to your sides! Stay down!',duration:4},
-  {phase:'bank-dispatch',title:'DISPATCH · 211',text:'Robbery in progress. All vehicles to Ashport Central Bank. Hostages unknown. Be advised, shots fired. SWAT inbound.',duration:5},
+  {phase:'bank-dispatch',title:'DISPATCH · 211 · CODE PURPLE',text:'All units in the vicinity, a 211 in progress. Be advised. We need all vehicles to Ashport Central Bank for a 211 and Code Purple.',duration:14},
   {phase:'bank-confirmed',title:'COMMAND · 15 confirmed',text:'Fifteen hostages confirmed. Civilian protection is the primary objective.',duration:4},
   {phase:'arrival',title:'SWAT unit on scene',text:'Command, SWAT on scene. Awaiting deployment.',duration:6.5},
   {phase:'ready',title:'Briefing · protect all fifteen hostages',text:'All fifteen hostages must be evacuated. Resolve the incident. Continue when ready.',duration:2.5}

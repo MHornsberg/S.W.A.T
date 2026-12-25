@@ -74,11 +74,17 @@ export class MissionScene extends Phaser.Scene {
     });
     this.openingIndex=0;this.openingElapsed=0;this.openingActive=true;
     const overlay=document.createElement('section');overlay.className='operation-opening';overlay.setAttribute('aria-label','Operation introduction');
-    overlay.innerHTML='<div class="opening-progress"></div><h2></h2><p></p><div class="opening-actions"><button class="ghost">Skip intro</button><button class="primary">Continue</button></div>';
+    overlay.innerHTML='<div class="opening-progress"></div><h2></h2><p></p><div class="opening-actions"><button class="ghost">Skip intro</button><button class="ghost dispatch-replay" hidden>Replay dispatch</button><button class="primary">Continue</button></div>';
     this.controller.root.append(overlay);this.openingOverlay=overlay;this.controller.root.querySelector('#tactical-hud')?.setAttribute('inert','');this.controller.root.querySelector('#tactical-hud')?.classList.add('intro-hud');
     overlay.querySelector('.ghost').onclick=()=>this.finishOperation();
     if(this.mission.hostageScene)overlay.querySelector('.ghost').hidden=true;
     overlay.querySelector('.primary').onclick=()=>this.advanceOperation();
+    overlay.querySelector('.dispatch-replay').onclick=()=>{
+      const step=this.sim.opening[this.openingIndex];
+      if(step?.phase!=='bank-dispatch')return;
+      this.openingElapsed=0;
+      this.controller.audio.speakDialogue([{speaker:'dispatch',text:step.text}]);
+    };
     this.showOpeningStep();
   }
   showOpeningStep(){
@@ -88,7 +94,9 @@ export class MissionScene extends Phaser.Scene {
     this.openingOverlay.querySelector('.opening-progress').style.width=((this.openingIndex+1)/this.sim.opening.length*100)+'%';
     const bankStage=step.phase.startsWith('bank-');
     if(this.mission.hostageScene){const button=this.openingOverlay.querySelector('.primary');button.disabled=step.phase!=='ready';button.textContent=step.phase==='ready'?'Continue':'Scene playing…';}
+    this.openingOverlay.querySelector('.dispatch-replay').hidden=step.phase!=='bank-dispatch';
     if(step.phase==='bank-incident')this.controller.audio.play('combat');
+    if(step.phase==='bank-dispatch')this.controller.audio.speakDialogue([{speaker:'dispatch',text:step.text}]);
     if(step.phase==='briefing'||bankStage){
       if(this.mission.hostageScene){
         const c=this.cameras.main,a=this.sim.layout.incident;
@@ -102,7 +110,10 @@ export class MissionScene extends Phaser.Scene {
     }
     else {if(this.previousZoom){this.cameras.main.setZoom(this.previousZoom);this.previousZoom=null;}this.centerMap((this.deployPoint.x+this.sim.layout.spawn.x)/2,(this.deployPoint.y+this.sim.layout.spawn.y)/2);}
   }
-  advanceOperation(){this.openingIndex++;this.openingElapsed=0;this.showOpeningStep()}
+  advanceOperation(){
+    if(this.sim.opening[this.openingIndex]?.phase==='bank-dispatch')this.controller.audio.stopSpeech();
+    this.openingIndex++;this.openingElapsed=0;this.showOpeningStep();
+  }
   finishOperation(){if(!this.openingActive)return;this.openingActive=false;this.controller.startCareerAttempt(this);if(this.previousZoom){this.cameras.main.setZoom(this.previousZoom);this.previousZoom=null;}this.openingOverlay?.remove();this.controller.root.querySelector('#tactical-hud')?.removeAttribute('inert');this.controller.root.querySelector('#tactical-hud')?.classList.remove('intro-hud');this.fogRevision=-1;this.focusUnit();this.controller.updateMission(this);this.render();}
   animateOperation(dt){
     if(!this.openingActive)return;
